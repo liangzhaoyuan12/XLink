@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>微软账号登录</title>
+</head>
+<body>
+  <h2>微软账号登录示例</h2>
+  <button id="loginBtn">点击登录微软账号</button>
+
+  <script>
+    const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+    const host = window.location.host;
+    const socket = new WebSocket(`${protocol}://${host}/ws`);
+
+    socket.onopen = () => {
+      console.log("WebSocket 已连接");
+    };
+
+    socket.onmessage = (event) => {
+        const config = JSON.parse(event.data);
+        if (config.key === "login_url") {
+            window.open(config.value, "MicrosoftLogin", "width=600,height=700");
+        }
+    };
+
+
+    socket.onerror = (error) => {
+      console.error("WebSocket 错误:", error);
+    };
+
+    document.getElementById("loginBtn").onclick = () => {
+      socket.send(JSON.stringify({ key: "request_login_url", value: "true" }));
+    };
+
+    // 监听子窗口发来的消息
+    window.addEventListener("message", (event) => {
+      if (typeof event.data === "object" && event.data.code) {
+        const codeConfig = { key: "code", value: event.data.code };
+        socket.send(JSON.stringify(codeConfig));
+        console.log("已发送 code 到后端:", codeConfig);
+      }
+
+      if (typeof event.data === "object" && event.data.state) {
+        const stateConfig = { key: "state", value: event.data.state };
+        socket.send(JSON.stringify(stateConfig));
+        console.log("已发送 state 到后端:", stateConfig);
+      }
+    });
+  </script>
+</body>
+</html>

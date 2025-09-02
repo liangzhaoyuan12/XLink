@@ -5,11 +5,13 @@ use std::env;
 use std::error::Error;
 use std::fs;
 
+use crate::get_path::get_path;
+
 use super::*;
 
 pub fn db_init() -> Result<Connection,Box<dyn Error>>{
 
-    let db_path = env::current_exe()?.parent().unwrap().to_path_buf();
+    let db_path = get_path();
     let db_path = db_path.join("data").join("app.db");
 
     if(!db_path.parent().unwrap().exists())

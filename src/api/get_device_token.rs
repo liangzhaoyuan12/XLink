@@ -2,6 +2,9 @@ use std::{collections::HashMap, rc, str::FromStr};
 
 use serde::{Serialize, Deserialize};
 use uuid::Uuid;
+use super::get_jwt::jwt;
+use super::get_jwt::jwt_instance;
+
 
 /// 顶层认证请求结构体（字段名与JSON完全一致）
 #[derive(Debug, Serialize, Deserialize)]
@@ -36,7 +39,7 @@ pub struct ProofKey {
 
 impl AuthRequest {
     /// 创建一个新的认证请求实例
-    pub fn new(jwt_x_b64: String, jwt_y_b64: String) -> Self {
+    pub fn new() -> Self {
         // 生成UUID并格式化为"{UUID}"形式
         let uuid_structure = get_uuid();
         let uuid_device_id = uuid_structure.uuid_device_id;
@@ -55,8 +58,8 @@ impl AuthRequest {
                     alg: "ES256".to_string(),
                     kty: "EC".to_string(),
                     crv: "P-256".to_string(),
-                    x: jwt_x_b64,
-                    y: jwt_y_b64,
+                    x: jwt_instance.x_b64.to_string(),
+                    y: jwt_instance.y_b64.to_string(),
                 },
             },
             RelyingParty: "http://auth.xboxlive.com".to_string(),
@@ -74,12 +77,12 @@ struct response_token{
 use serde_json::json;
 use tokio;
 use reqwest::Client;
-use crate::{api::{get_signature::generate_signature, get_uuid::get_uuid}, db::{db_insert::db_insert, db_select::db_select}};
+use crate::{api::{get_signature::get_signature, get_uuid::get_uuid}, db::{db_insert::db_insert, db_select::db_select}};
 
 use super::*;
 use chrono::{DateTime, Utc};
 
-pub async fn get_device_token(jwt_structure: &jwt) -> Result<String, Box<dyn std::error::Error>> {
+pub async fn get_device_token() -> Result<String, Box<dyn std::error::Error>> {
 
     { // 检查数据库中的device_token是否过期
 
@@ -94,9 +97,7 @@ pub async fn get_device_token(jwt_structure: &jwt) -> Result<String, Box<dyn std
     }
 
     let client = Client::new();
-    let x_b64 = jwt_structure.x_b64.clone();
-    let y_b64 = jwt_structure.y_b64.clone();
-    let auth_request = AuthRequest::new(x_b64, y_b64);
+    let auth_request = AuthRequest::new();
 
     let body = serde_json::to_string_pretty(&auth_request)?;
 
@@ -105,14 +106,14 @@ pub async fn get_device_token(jwt_structure: &jwt) -> Result<String, Box<dyn std
     let response = client.post("https://device.auth.xboxlive.com/device/authenticate")
         .header("x-xbl-contract-version", "1")
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
-        .header("Signature", generate_signature("https://device.auth.xboxlive.com/device/authenticate", "", &body, jwt_structure))
+        .header("Signature", get_signature("https://device.auth.xboxlive.com/device/authenticate", "", &body, &jwt_instance))
         // .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
         .body(body)
         .send().await?;
         // .status().as_str().to_string();
         // .text().await?.to_string();
 
-    let response_code :u16= response.status().as_str().to_string().parse().unwrap();
+    let response_code :u16= response.status().as_u16();
     let response_text = response.text().await?;
 
     println!("Device Auth Response: {}", response_text);
@@ -124,11 +125,11 @@ pub async fn get_device_token(jwt_structure: &jwt) -> Result<String, Box<dyn std
             db_insert("device_token_not_after", &token.NotAfter).unwrap();
             return Ok(token.Token);
         }
-        403 => {
-            return Err("the server prohibit, you may visit for too many times".into());
-        }
+        // 403 => {
+        //     return Err("the server prohibit, you may visit for too many times".into());
+        // }
         _ => {
-            return Err("unknown error".into());
+            return Err(format!("device_token fail to get, status code:{}", response_code).into());
         }
     }
 

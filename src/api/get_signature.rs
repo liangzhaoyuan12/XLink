@@ -5,7 +5,7 @@ use p256::NistP256;
 use super::*;
 use url::Url;
 
-use super::jwt;
+use super::get_jwt::jwt;
 // 获得windows时间戳
 fn get_windows_timestamp() -> u64 {
     let now = SystemTime::now();
@@ -16,7 +16,7 @@ fn get_windows_timestamp() -> u64 {
     (duration_since_unix_epoch.as_secs() + windows_epoch_offset_seconds) * 10_000_000
 }
 // 获得签名(base64url)
-pub fn generate_signature(url: &str, authorization_token: &str, payload: &str, jwt: &jwt) -> String {
+pub fn get_signature(url: &str, authorization_token: &str, payload: &str, jwt: &jwt) -> String {
     let timestamp = get_windows_timestamp();
     let url_parsed = Url::parse(url).unwrap();
     let path_and_query = url_parsed.path();

@@ -22,8 +22,7 @@
             },
             "args": [],
             "cwd": "${workspaceFolder}",
-            "program": "${workspaceFolder}/target/debug/XLink",
-            "preLaunchTask": "cargo build"
+            "program": "${workspaceFolder}/target/debug/XLink.exe",
         },
     ]
 }

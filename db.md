@@ -10,8 +10,8 @@
 | uuid_serial_number |  |
 | device_token |  |
 | device_token_not_after |  |
-| db | "test.db" |
-| debug | "true" |
-| secret | "secret" |
-| token | "token" |
-| token_expires | "3600" |
+| code_challenge_value |  |
+| code_challenge_method | "S256" |
+| code_challenge_verifier |  |
+| sisu_redirect_uri |  |
+| sisu_x_sessionid |  |

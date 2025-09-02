@@ -1,0 +1,161 @@
+use super::*;
+use serde::{Deserialize, Serialize};
+use axum::{
+    extract::{
+        ws::{Message, WebSocket, WebSocketUpgrade, CloseFrame},
+        ConnectInfo,
+    },
+    response::IntoResponse,
+};
+use bytes::Bytes;
+use futures_util::{StreamExt, SinkExt};
+use std::{net::SocketAddr, collections::HashMap};
+use tokio::sync::{mpsc::{UnboundedSender, UnboundedReceiver, unbounded_channel}, Mutex};
+use serde_json;
+use std::sync::Arc;
+use once_cell::sync::Lazy;
+use headers::UserAgent;
+
+// -------------------- 数据结构 --------------------
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct Config {
+    pub key: String,
+    pub value: String,
+}
+
+// -------------------- 全局发送器 --------------------
+// 用于广播消息给所有连接的客户端
+
+static CONFIG_DISPATCHER: Lazy<Arc<Mutex<HashMap<SocketAddr, UnboundedSender<Config>>>>> =
+    Lazy::new(|| Arc::new(Mutex::new(HashMap::new())));
+
+pub async fn send_config(config: Config) {
+    let dispatcher = CONFIG_DISPATCHER.lock().await;
+    for (addr, sender) in dispatcher.iter() {
+        if let Err(e) = sender.send(config.clone()) {
+            println!("❌ 广播给 {addr} 失败: {e}");
+        }
+    }
+}
+
+// -------------------- WebSocket 接入 --------------------
+
+pub async fn ws_handler(
+    ws: WebSocketUpgrade,
+    user_agent: Option<TypedHeader<UserAgent>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    let user_agent = user_agent
+        .map(|TypedHeader(ua)| ua.to_string())
+        .unwrap_or_else(|| "Unknown browser".to_string());
+
+    println!("✅ `{user_agent}` at {addr} connected.");
+    ws.on_upgrade(move |socket| handle_socket(socket, addr))
+}
+
+// -------------------- WebSocket 主处理 --------------------
+
+async fn handle_socket(socket: WebSocket, who: SocketAddr) {
+    println!("🔗 WebSocket 连接建立：{who}");
+
+    let (mut ws_sender, mut ws_receiver) = socket.split();
+    let (config_tx, mut config_rx): (UnboundedSender<Config>, UnboundedReceiver<Config>) = unbounded_channel();
+
+    {
+        let mut dispatcher = CONFIG_DISPATCHER.lock().await;
+        dispatcher.insert(who, config_tx);
+    }
+
+    // 接收前端消息
+    let recv_task = tokio::spawn(async move {
+        while let Some(result) = ws_receiver.next().await {
+            match result {
+                Ok(msg) => {
+                    if let Message::Close(_) = msg {
+                        println!("❎ 客户端 {who} 主动关闭连接");
+                        break;
+                    }
+
+                    if let Some(config) = parse_config_message(msg, who) {
+                        println!("📥 收到来自 {who} 的 Config：key = {}, value = {}", config.key, config.value);
+                        handle_config(config, who).await;
+                    }
+                }
+                Err(e) => {
+                    println!("❌ 客户端 {who} 异常断开: {e}");
+                    break;
+                }
+            }
+        }
+    });
+
+    // 发送后端消息
+    let send_task = tokio::spawn(async move {
+        while let Some(config) = config_rx.recv().await {
+            match serde_json::to_string(&config) {
+                Ok(json) => {
+                    if ws_sender.send(Message::Text(json.into())).await.is_err() {
+                        println!("❌ 发送给 {who} 失败，连接可能已断开");
+                        break;
+                    }
+                }
+                Err(e) => {
+                    println!("❌ 序列化 Config 失败: {e}");
+                }
+            }
+        }
+    });
+
+    tokio::select! {
+        _ = recv_task => {},
+        _ = send_task => {},
+    }
+
+    {
+        let mut dispatcher = CONFIG_DISPATCHER.lock().await;
+        dispatcher.remove(&who);
+    }
+
+    println!("🔚 连接 {who} 已关闭");
+}
+
+// -------------------- 消息解析 --------------------
+
+fn parse_config_message(msg: Message, who: SocketAddr) -> Option<Config> {
+    match msg {
+        Message::Text(text) => {
+            match serde_json::from_str::<Config>(&text) {
+                Ok(config) => Some(config),
+                Err(e) => {
+                    println!("❌ 无法解析来自 {who} 的 JSON: {e}");
+                    None
+                }
+            }
+        }
+        Message::Binary(_) => {
+            println!("⚠️ 收到来自 {who} 的二进制消息，但不支持");
+            None
+        }
+        Message::Close(c) => {
+            println!("📴 收到来自 {who} 的关闭请求: {:?}", c);
+            None
+        }
+        Message::Ping(v) => {
+            println!("📡 收到来自 {who} 的 ping: {:?}", v);
+            None
+        }
+        Message::Pong(v) => {
+            println!("📡 收到来自 {who} 的 pong: {:?}", v);
+            None
+        }
+    }
+}
+
+// -------------------- 后端处理逻辑 --------------------
+
+async fn handle_config(config: Config, who: SocketAddr) {
+    println!("🛠️ 处理来自 {who} 的配置：{:?}", config);
+    // 这里可以执行数据库写入、状态更新等操作
+    send_config(config).await;
+}

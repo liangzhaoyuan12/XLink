@@ -1,6 +1,21 @@
 use super::*;
+use once_cell::sync::Lazy;
 
-pub fn generate_jwt() -> jwt {
+#[derive(Debug)]
+pub struct jwt{
+    pub signing_key: SigningKey,
+    pub verify_key: VerifyingKey,
+    pub kty: String,
+    pub x_b64: String,
+    pub y_b64: String,
+    pub crv: String,
+    pub d_b64: String,
+}
+
+// 每次访问jwt结构体只需要访问这个静态常量即可
+pub static jwt_instance: Lazy<jwt> = Lazy::new(get_jwt);
+
+fn get_jwt() -> jwt {
     // 生成 P-256 私钥
     let signing_key = SigningKey::random(&mut OsRng);
     // 根据私钥生成公钥

@@ -9,15 +9,7 @@ pub mod get_signature;
 pub mod get_device_token;
 pub mod get_code_challange;
 pub mod get_uuid;
+pub mod get_random_state;
+pub mod get_sisu;
 
-#[derive(Debug)]
-pub struct jwt{
-    signing_key: SigningKey,
-    verify_key: VerifyingKey,
-    kty: String,
-    x_b64: String,
-    y_b64: String,
-    crv: String,
-    d_b64: String,
-}
 
