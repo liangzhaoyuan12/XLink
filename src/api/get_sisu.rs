@@ -48,7 +48,7 @@ struct Headers {
 
 use reqwest::Client;
 
-async fn get_sisu() -> Result<String,Box<dyn std::error::Error>> {
+pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>> {
     let body = AuthBody{
         AppId: "000000004c20a908".to_string(),
         TitleId: "328178078".to_string(),

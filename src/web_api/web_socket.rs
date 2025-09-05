@@ -157,5 +157,34 @@ fn parse_config_message(msg: Message, who: SocketAddr) -> Option<Config> {
 async fn handle_config(config: Config, who: SocketAddr) {
     println!("🛠️ 处理来自 {who} 的配置：{:?}", config);
     // 这里可以执行数据库写入、状态更新等操作
+
+    // 暂时将所有发送的所有数据进行原地返回
     send_config(config).await;
+}
+
+// -------------------- 存放commands指令响应函数的静态列表 --------------------
+struct commands_struct
+{
+    pub commands : String,
+    pub function : fn(),
+}
+
+static COMMANDS:Lazy<Vec<commands_struct>> = Lazy::new(|| {
+    vec![
+    commands_struct{
+        commands : "get_sisu_login_url".to_string(),
+        function : get_sisu_login_url,
+    },
+]
+});
+
+// -------------------- 存放commands指令响应函数 --------------------
+use crate::api;
+async fn get_sisu_login_url() {
+    let redirect_url = api::get_sisu::get_sisu_redirect_url().await.unwrap();
+    send_config(Config 
+        { 
+            key: "sisu_login_url".to_string(), 
+            value: redirect_url 
+        }).await;
 }

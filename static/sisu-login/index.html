@@ -26,8 +26,9 @@
 
     let loginWindow = null;
 
+    // 先进入等待页面，等待后端返回登录地址
     document.getElementById("loginBtn").onclick = () => {
-      loginWindow = window.open("about:blank", "MicrosoftLogin");
+      loginWindow = window.open("/loading", "MicrosoftLogin");
       socket.send(JSON.stringify({ key: "commands", value: "get_sisu_login_url" }));
     };
 
