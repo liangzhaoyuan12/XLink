@@ -45,11 +45,11 @@
 
     window.addEventListener("message", (event) => {
       if (typeof event.data === "object" && event.data.code) {
-        socket.send(JSON.stringify({ key: "code", value: event.data.code }));
+        socket.send(JSON.stringify({ key: "sisu_code", value: event.data.code }));
         console.log("已发送 code 到后端:", event.data.code);
       }
       if (typeof event.data === "object" && event.data.state) {
-        socket.send(JSON.stringify({ key: "state", value: event.data.state }));
+        socket.send(JSON.stringify({ key: "sisu_state", value: event.data.state }));
         console.log("已发送 state 到后端:", event.data.state);
       }
     });

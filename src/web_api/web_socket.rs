@@ -158,25 +158,43 @@ async fn handle_config(config: Config, who: SocketAddr) {
     println!("🛠️ 处理来自 {who} 的配置：{:?}", config);
     // 这里可以执行数据库写入、状态更新等操作
 
+    match config.key.as_str() {
+        // 处理commands指令
+        "commands" => {
+
+            match config.value.as_str() {
+                "get_sisu_login_url" => {
+                    get_sisu_login_url().await;
+                }
+
+                // 处理commands未匹配指令
+                _ => {
+                    println!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
+                }
+
+            }
+        }
+
+        // 处理非commands指令
+        _ => {
+            match config.key.as_str() {
+                "sisu_code" => {
+                    save_sisu_code(&config.value);
+                }
+                "sisu_state" => {
+                    save_sisu_state(&config.value);
+                }
+
+                // 处理未匹配指令
+                _ => {
+                    println!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
+                }
+            }
+        }
+    }
     // 暂时将所有发送的所有数据进行原地返回
     send_config(config).await;
 }
-
-// -------------------- 存放commands指令响应函数的静态列表 --------------------
-struct commands_struct
-{
-    pub commands : String,
-    pub function : fn(),
-}
-
-static COMMANDS:Lazy<Vec<commands_struct>> = Lazy::new(|| {
-    vec![
-    commands_struct{
-        commands : "get_sisu_login_url".to_string(),
-        function : get_sisu_login_url,
-    },
-]
-});
 
 // -------------------- 存放commands指令响应函数 --------------------
 use crate::api;
@@ -187,4 +205,13 @@ async fn get_sisu_login_url() {
             key: "sisu_login_url".to_string(), 
             value: redirect_url 
         }).await;
+}
+// -------------------- 存放非commands指令响应函数 --------------------
+use crate::db;
+
+fn save_sisu_code(sisu_code: &str) {
+    db::db_insert::db_insert("sisu_code", sisu_code).unwrap();
+}
+fn save_sisu_state(sisu_state: &str) {
+    db::db_insert::db_insert("sisu_state", sisu_state).unwrap();
 }
