@@ -1,7 +1,9 @@
 // 1.3 device token
+// 1.8.2重新获取device token
 // 生成设备token
 use std::{collections::HashMap, rc, str::FromStr};
 
+use anyhow::anyhow;
 use serde::{Serialize, Deserialize};
 use uuid::Uuid;
 use super::get_jwt::jwt;
@@ -29,19 +31,19 @@ pub struct Properties {
 
 /// ProofKey字段结构体
 #[derive(Debug, Serialize, Deserialize)]
-pub struct ProofKey {
+struct ProofKey {
     #[serde(rename = "use")] // 特殊处理：JSON中是小写use，与Rust关键字冲突
-    pub Use: String,
-    pub alg: String,
-    pub kty: String,
-    pub crv: String,
-    pub x: String,
-    pub y: String,
+    Use: String,
+    alg: String,
+    kty: String,
+    crv: String,
+    x: String,
+    y: String,
 }
 
 impl AuthRequest {
     /// 创建一个新的认证请求实例
-    pub async fn new() -> Self {
+    async fn new() -> Self {
         // 生成UUID并格式化为"{UUID}"形式
         let uuid_structure = get_uuid().await;
         let uuid_device_id = uuid_structure.uuid_device_id;
@@ -80,11 +82,11 @@ use serde_json::json;
 use tokio;
 use reqwest::Client;
 use crate::{api::{get_signature::get_signature, get_uuid::get_uuid}, db::{db_insert::db_insert, db_select::db_select}};
-
+use anyhow::Result;
 use super::*;
 use chrono::{DateTime, Utc};
 
-pub async fn get_device_token() -> Result<String, Box<dyn std::error::Error>> {
+pub async fn get_device_token() -> Result<String> {
 
     { // 检查数据库中的device_token是否过期
 
@@ -131,7 +133,7 @@ pub async fn get_device_token() -> Result<String, Box<dyn std::error::Error>> {
         //     return Err("the server prohibit, you may visit for too many times".into());
         // }
         _ => {
-            return Err(format!("device_token fail to get, status code:{}", response_code).into());
+            return Err(anyhow!("device_token fail to get, status code:{}", response_code));
         }
     }
 
