@@ -59,8 +59,8 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
         Offers: vec!["service::user.auth.xboxlive.com::MBI_SSL".to_string()],
         Query: QueryParams {
             display: "android_phone".to_string(),
-            code_challenge: code_challenge::new().value,
-            code_challenge_method: code_challenge::new().method,
+            code_challenge: code_challenge::new().await.value,
+            code_challenge_method: code_challenge::new().await.method,
             state: get_random_state(),
         }
     };
@@ -88,8 +88,8 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
             sisu_redirect__url = sisu_response.data.MsaOauthRedirect;
             let sisu_x_sessionid = sisu_response.headers.x_sessionid;
             println!("sisu_redirect_url: {}", sisu_redirect__url);
-            db_insert("sisu_redirect_uri", &sisu_redirect__url).unwrap();
-            db_insert("sisu_x_sessionid", &sisu_x_sessionid).unwrap();
+            db_insert("sisu_redirect_uri", &sisu_redirect__url).await.unwrap();
+            db_insert("sisu_x_sessionid", &sisu_x_sessionid).await.unwrap();
         },
         _ => {
             return Err(format!("sisu 请求失败，状态码: {}", response_code).into());

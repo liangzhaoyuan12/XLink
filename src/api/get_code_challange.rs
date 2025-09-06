@@ -12,9 +12,9 @@ pub struct code_challenge{
 }
 
 impl code_challenge{
-    pub fn new() -> Self{
+    pub async fn new() -> Self{
     // 尝试从数据库读出,有则直接返回,没有则生成新的
-    if let Ok(config) = db_select("code_challenge_value") {
+    if let Ok(config) = db_select("code_challenge_value").await {
         let mut code_challenge_structure = code_challenge{
             value: String::new(),
             method: String::new(),
@@ -22,7 +22,7 @@ impl code_challenge{
         };
         code_challenge_structure.value = config.value;
         code_challenge_structure.method = "S256".to_string();
-        code_challenge_structure.verifier = db_select("code_challenge_verifier").unwrap().value;
+        code_challenge_structure.verifier = db_select("code_challenge_verifier").await.unwrap().value;
         return code_challenge_structure;
     }
     // 生成32字节的伪随机字节序列
@@ -44,9 +44,9 @@ impl code_challenge{
     println!("Code Challenge: {}", code_challenge);
 
     //写入数据库
-    db_insert("code_challenge_value", &code_challenge).unwrap();
-    db_insert("code_challenge_method", "S256").unwrap();
-    db_insert("code_challenge_verifier", &code_verifier).unwrap();
+    db_insert("code_challenge_value", &code_challenge).await.unwrap();
+    db_insert("code_challenge_method", "S256").await.unwrap();
+    db_insert("code_challenge_verifier", &code_verifier).await.unwrap();
 
     return code_challenge{
         value: code_challenge,

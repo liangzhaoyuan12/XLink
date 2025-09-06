@@ -1,18 +1,19 @@
-use rusqlite::{params, Connection, Result};
-
+use anyhow::Result;
 
 use crate::db::db_init::db_init;
 
 use super::*;
 
-pub fn db_insert(key: &str, value: &str) ->Result<()> {
-    let mut conn = db_init().unwrap();
-    let tx = conn.transaction()?;
-    // 避免主键冲突，使用replace
-    tx.execute("insert or replace into config (key, value) values (?1, ?2)",
-     params![key, value])?;
-    tx.commit()?;
-    return Ok(());
+pub async fn db_insert(key: &str, value: &str) ->Result<()> {
+    let db_pool = db_init().await;
+    let mut tx = db_pool.begin().await?; // 开启事务
+    sqlx::query("insert or replace into config (key, value) values (?, ?)")
+        .bind(key)
+        .bind(value)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?; // 提交事务
+    Ok(())
 }
 
 // 没有开启事务

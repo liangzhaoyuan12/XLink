@@ -2,7 +2,6 @@ use p256::ecdsa::SigningKey;
 use p256::elliptic_curve::sec1::ToEncodedPoint;
 use rand::rngs::OsRng;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use rusqlite::config;
 use tokio;
 use serde_json::json;
 
@@ -30,16 +29,17 @@ async fn main() {
     // let code_challenge = api::get_code_challange::code_challenge::new();
     // println!("{:?}", code_challenge);
 
-    // db_insert("test", "This is a test message").unwrap();
-    // let config = db_select("test").unwrap();
+    // db_insert("test", "This is a test message").await.unwrap();
+    // let config = db_select("test").await.unwrap();
     // println!("{:?}", config);
-    // db_delete("test").unwrap();
+    // db_delete("test").await.unwrap();
 
     // if let Ok(config) = db_select("test") {
     //     println!("{:?}", config);
     // } else {
     //     println!("No config found");
     // }
+
     println!("{}",jwt.x_b64);
     axum_init().await;
 }

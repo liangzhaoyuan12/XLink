@@ -179,10 +179,10 @@ async fn handle_config(config: Config, who: SocketAddr) {
         _ => {
             match config.key.as_str() {
                 "sisu_code" => {
-                    save_sisu_code(&config.value);
+                    save_sisu_code(&config.value).await;
                 }
                 "sisu_state" => {
-                    save_sisu_state(&config.value);
+                    save_sisu_state(&config.value).await;
                 }
 
                 // 处理未匹配指令
@@ -209,9 +209,9 @@ async fn get_sisu_login_url() {
 // -------------------- 存放非commands指令响应函数 --------------------
 use crate::db;
 
-fn save_sisu_code(sisu_code: &str) {
-    db::db_insert::db_insert("sisu_code", sisu_code).unwrap();
+async fn save_sisu_code(sisu_code: &str) {
+    db::db_insert::db_insert("sisu_code", sisu_code).await.unwrap();
 }
-fn save_sisu_state(sisu_state: &str) {
-    db::db_insert::db_insert("sisu_state", sisu_state).unwrap();
+async fn save_sisu_state(sisu_state: &str) {
+    db::db_insert::db_insert("sisu_state", sisu_state).await.unwrap();
 }

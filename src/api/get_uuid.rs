@@ -7,24 +7,24 @@ pub struct UUID{
     pub uuid_serial_number: String,
 }
 
-pub fn get_uuid() ->UUID {
+pub async fn get_uuid() ->UUID {
     
     let mut uuid_structure = UUID {
         uuid_device_id: String::new(),
         uuid_serial_number: String::new(),
     };
 
-    if let Ok(config) = db_select("uuid_device_id") {
+    if let Ok(config) = db_select("uuid_device_id").await {
         uuid_structure.uuid_device_id = config.value;
     } else {
         uuid_structure.uuid_device_id = Uuid::new_v4().to_string();
-        db_insert("uuid_device_id", &uuid_structure.uuid_device_id).unwrap();
+        db_insert("uuid_device_id", &uuid_structure.uuid_device_id).await.unwrap();
     }
-    if let Ok(config) = db_select("uuid_serial_number") {
+    if let Ok(config) = db_select("uuid_serial_number").await {
         uuid_structure.uuid_serial_number = config.value;
     } else {
         uuid_structure.uuid_serial_number = Uuid::new_v4().to_string();
-        db_insert("uuid_serial_number", &uuid_structure.uuid_serial_number).unwrap();
+        db_insert("uuid_serial_number", &uuid_structure.uuid_serial_number).await.unwrap();
     }
     return uuid_structure;
 }

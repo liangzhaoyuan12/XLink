@@ -1,20 +1,22 @@
-use rusqlite::{params, Connection, Result};
-
+use sqlx::Row;
+use anyhow::{anyhow, Result};
 use crate::db::db_init::db_init;
 
 use super::*;
 
-pub fn db_select(key: &str) -> Result<Config, Box<dyn std::error::Error>> {
-    let conn = db_init().unwrap();
-    let mut statement = conn.prepare("SELECT * FROM config WHERE key = ?1")?;
-    let mut config_iter = statement.query_map(params![key], |row|{
-        Ok(Config{
-            key: row.get(0)?,
-            value: row.get(1)?,
-        })
-    })?;
+pub async fn db_select(key: &str) -> Result<Config> {
+    let db_pool = db_init().await;
+    let row = sqlx::query("select * from config where key = ?")
+        .bind(key)
+        .fetch_optional(&*db_pool)
+        .await?;
 
-    // 只取第一个数据，因为key是主键，不会有多个数据
-    let config = config_iter.next().ok_or("key doesn't exist")?.unwrap();
-    return Ok(config);
+    match row {
+        Some(r) => {
+            return Ok(Config { key: r.get("key"), value: r.get("value") });
+        }
+        None => {
+            return Err(anyhow!("could not find key in db"));
+        }
+    }
 }

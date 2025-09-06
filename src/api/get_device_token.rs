@@ -39,9 +39,9 @@ pub struct ProofKey {
 
 impl AuthRequest {
     /// 创建一个新的认证请求实例
-    pub fn new() -> Self {
+    pub async fn new() -> Self {
         // 生成UUID并格式化为"{UUID}"形式
-        let uuid_structure = get_uuid();
+        let uuid_structure = get_uuid().await;
         let uuid_device_id = uuid_structure.uuid_device_id;
         let uuid_device_id = format!("{{{}}}", uuid_device_id);
         let uuid_serial_number = format!("{{{}}}", uuid_structure.uuid_serial_number);
@@ -86,18 +86,18 @@ pub async fn get_device_token() -> Result<String, Box<dyn std::error::Error>> {
 
     { // 检查数据库中的device_token是否过期
 
-        if let Ok(config) = db_select("device_token_not_after") {
+        if let Ok(config) = db_select("device_token_not_after").await {
             let expiry:DateTime<Utc> = DateTime::from_str(&config.value).expect("invalid datetime format");
             let now = Utc::now();
             if(now < expiry){
                 // 没过期，直接返回
-                return Ok(db_select("device_token").unwrap().value);
+                return Ok(db_select("device_token").await.unwrap().value);
             }
         }
     }
 
     let client = Client::new();
-    let auth_request = AuthRequest::new();
+    let auth_request = AuthRequest::new().await;
 
     let body = serde_json::to_string_pretty(&auth_request)?;
 
@@ -121,8 +121,8 @@ pub async fn get_device_token() -> Result<String, Box<dyn std::error::Error>> {
     match response_code {
         200 => {
             let token:response_token = serde_json::from_str(&response_text)?;
-            db_insert("device_token", &token.Token).unwrap();
-            db_insert("device_token_not_after", &token.NotAfter).unwrap();
+            db_insert("device_token", &token.Token).await.unwrap();
+            db_insert("device_token_not_after", &token.NotAfter).await.unwrap();
             return Ok(token.Token);
         }
         // 403 => {
