@@ -68,7 +68,7 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
     };
     let body = serde_json::to_string(&body).unwrap();
     // 签名
-    let signature = get_signature("https://sisu.xboxlive.com/authenticate", "", &body, &jwt_instance);
+    let signature = get_signature("https://sisu.xboxlive.com/authenticate", "", &body);
 
     let client = Client::new();
     let response = client.post("https://sisu.xboxlive.com/authenticate")

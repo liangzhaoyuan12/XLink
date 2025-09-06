@@ -6,6 +6,7 @@ use p256::ecdsa::signature::Signer;
 use p256::NistP256;
 use super::*;
 use url::Url;
+use crate::api::get_jwt::jwt_instance;
 
 use super::get_jwt::jwt;
 // 获得windows时间戳
@@ -18,7 +19,7 @@ fn get_windows_timestamp() -> u64 {
     (duration_since_unix_epoch.as_secs() + windows_epoch_offset_seconds) * 10_000_000
 }
 // 获得签名(base64url)
-pub fn get_signature(url: &str, authorization_token: &str, payload: &str, jwt: &jwt) -> String {
+pub fn get_signature(url: &str, authorization_token: &str, payload: &str) -> String {
     let timestamp = get_windows_timestamp();
     let url_parsed = Url::parse(url).unwrap();
     let path_and_query = url_parsed.path();
@@ -49,7 +50,7 @@ pub fn get_signature(url: &str, authorization_token: &str, payload: &str, jwt: &
     buf.write_all(&0u8.to_be_bytes()).unwrap();
 
     // 使用私钥签名
-    let signature: Signature<NistP256> = jwt.signing_key.sign(&buf);
+    let signature: Signature<NistP256> = jwt_instance.signing_key.sign(&buf);
     let signature_bytes = signature.to_bytes();
     
     // 构建最终头部

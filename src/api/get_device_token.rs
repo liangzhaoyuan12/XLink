@@ -110,7 +110,7 @@ pub async fn get_device_token() -> Result<String> {
     let response = client.post("https://device.auth.xboxlive.com/device/authenticate")
         .header("x-xbl-contract-version", "1")
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
-        .header("Signature", get_signature("https://device.auth.xboxlive.com/device/authenticate", "", &body, &jwt_instance))
+        .header("Signature", get_signature("https://device.auth.xboxlive.com/device/authenticate", "", &body))
         // .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36")
         .body(body)
         .send().await?;
