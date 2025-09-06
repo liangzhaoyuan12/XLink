@@ -32,76 +32,76 @@ struct ProofKey {
 }
 /* 接收结构体 */
 #[derive(Debug, Serialize, Deserialize)]
-pub struct XboxAuthResponse {
-    pub DeviceToken: String,
-    pub TitleToken: TitleToken,
-    pub UserToken: UserToken,
-    pub AuthorizationToken: AuthorizationToken,
-    pub WebPage: String,
-    pub Sandbox: String,
-    pub UseModernGamertag: bool,
-    pub Flow: String,
+struct XboxAuthResponse {
+    DeviceToken: String,
+    TitleToken: TitleToken,
+    UserToken: UserToken,
+    AuthorizationToken: AuthorizationToken,
+    WebPage: String,
+    Sandbox: String,
+    UseModernGamertag: bool,
+    Flow: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct TitleToken {
-    pub DisplayClaims: TitleDisplayClaims,
-    pub IssueInstant: String,
-    pub NotAfter: String,
-    pub Token: String,
+struct TitleToken {
+    DisplayClaims: TitleDisplayClaims,
+    IssueInstant: String,
+    NotAfter: String,
+    Token: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct UserToken {
-    pub DisplayClaims: UserDisplayClaims,
-    pub IssueInstant: String,
-    pub NotAfter: String,
-    pub Token: String,
+struct UserToken {
+    DisplayClaims: UserDisplayClaims,
+    IssueInstant: String,
+    NotAfter: String,
+    Token: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct AuthorizationToken {
-    pub DisplayClaims: AuthorizationDisplayClaims,
-    pub IssueInstant: String,
-    pub NotAfter: String,
-    pub Token: String,
+struct AuthorizationToken {
+    DisplayClaims: AuthorizationDisplayClaims,
+    IssueInstant: String,
+    NotAfter: String,
+    Token: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct TitleDisplayClaims {
-    pub xti: XtiClaims,
+struct TitleDisplayClaims {
+    xti: XtiClaims,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct XtiClaims {
-    pub tid: String,
+struct XtiClaims {
+    tid: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct UserDisplayClaims {
-    pub xui: Vec<XuiUserClaims>,
+struct UserDisplayClaims {
+    xui: Vec<XuiUserClaims>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct XuiUserClaims {
-    pub uhs: String,
+struct XuiUserClaims {
+    uhs: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct AuthorizationDisplayClaims {
-    pub xui: Vec<XuiAuthorizationClaims>,
+struct AuthorizationDisplayClaims {
+    xui: Vec<XuiAuthorizationClaims>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct XuiAuthorizationClaims {
-    pub gtg: String,
-    pub xid: String,
-    pub uhs: String,
-    pub mgt: String,
-    pub umg: String,
-    pub agg: String,
-    pub usr: String,
-    pub prv: String,
+struct XuiAuthorizationClaims {
+    gtg: String,
+    xid: String,
+    uhs: String,
+    mgt: String,
+    umg: String,
+    agg: String,
+    usr: String,
+    prv: String,
 }
 
 
