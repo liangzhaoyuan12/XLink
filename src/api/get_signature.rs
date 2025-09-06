@@ -19,6 +19,12 @@ fn get_windows_timestamp() -> u64 {
     (duration_since_unix_epoch.as_secs() + windows_epoch_offset_seconds) * 10_000_000
 }
 // 获得签名(base64url)
+/**
+ * @description: 获得签名(base64url)
+ * @param {String} url 请求地址
+ * @param {String} authorization_token 获取的sisu_token
+ * @param {String} payload 请求体
+ */
 pub fn get_signature(url: &str, authorization_token: &str, payload: &str) -> String {
     let timestamp = get_windows_timestamp();
     let url_parsed = Url::parse(url).unwrap();
