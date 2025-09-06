@@ -1,3 +1,5 @@
+// 1.3 device token
+// 生成设备token
 use std::{collections::HashMap, rc, str::FromStr};
 
 use serde::{Serialize, Deserialize};

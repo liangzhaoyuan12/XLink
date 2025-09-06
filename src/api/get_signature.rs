@@ -1,3 +1,5 @@
+// 1.2 数字签名(signature)
+// 对请求进行签名
 use std::{io::Write, time::SystemTime};
 use ecdsa::Signature;
 use p256::ecdsa::signature::Signer;

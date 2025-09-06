@@ -1,3 +1,5 @@
+// 1.6 sisu认证(SisuAuthentication)
+// 获取登陆重定向地址
 use serde::{Deserialize, Serialize};
 
 use crate::{api::{get_code_challange::code_challenge, get_device_token::get_device_token, get_random_state::get_random_state, get_signature::get_signature}, db::db_insert::db_insert};

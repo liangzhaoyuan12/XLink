@@ -1,3 +1,6 @@
+// 1.4 CodeChallange
+// 生成 code_challenge
+// 存放code_challenge_value和code_challenge_verifier
 use rand::{Rng, RngCore};
 use sha2::{Sha256, Digest};
 use base64::{engine::general_purpose::URL_SAFE, Engine};

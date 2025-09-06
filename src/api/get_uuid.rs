@@ -1,3 +1,5 @@
+// 1.3
+// 生成设备UUID，配合get_device_token接口使用
 use uuid::Uuid;
 use crate::db::{db_insert::db_insert, db_select::db_select};
 

@@ -11,5 +11,5 @@ pub mod get_code_challange;
 pub mod get_uuid;
 pub mod get_random_state;
 pub mod get_sisu;
-
+pub mod get_user_token;
 

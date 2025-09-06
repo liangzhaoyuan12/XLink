@@ -1,3 +1,5 @@
+// 1.5 Random state
+// 生成随机状态值
 use std::ptr;
 
 use rand::{Rng,thread_rng};
