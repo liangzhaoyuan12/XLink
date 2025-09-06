@@ -1,3 +1,6 @@
+#![allow(static_mut_refs)]
+
+
 use p256::ecdsa::SigningKey;
 use p256::elliptic_curve::sec1::ToEncodedPoint;
 use rand::rngs::OsRng;
