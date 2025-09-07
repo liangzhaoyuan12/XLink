@@ -30,26 +30,26 @@ struct response{
     IssueInstant: String,
     NotAfter: String,
     Token: String,
-}
-/* 返回xsts结构体 */
-pub struct xsts{
-    pub web_token: String,
-    pub stream_token: String,
+    DisplayClaims: DisplayClaims,
 }
 
-pub async fn get_xsts() -> Result<xsts> {
-    // 获取xsts_web_token
-    let xsts_web_token = get_xsts_web_token().await?;
-    // 获取xsts_stream_token
-    let xsts_stream_token = get_xsts_stream_token().await?;
-    // 返回xsts
-    return Ok(xsts{
-        web_token: xsts_web_token,
-        stream_token: xsts_stream_token,
-    });
+#[derive(Debug, Serialize, Deserialize)]
+struct DisplayClaims {
+    xui: Vec<XuiClaim>          // 注意：JSON中是数组
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+struct XuiClaim {
+    uhs: String                 // 用户句柄标识
+}
+
+struct xsts_web_token{
+    web_token:String,
+    uhs:String,
+}
+
 /* 网络获取token */
-async fn get_xsts_web_token() -> Result<String> {
+pub async fn get_xsts_web_token() -> Result<xsts_web_token> {
 
     {
         // 检查数据库中的xsts_web_token是否存在且未过期
@@ -58,7 +58,12 @@ async fn get_xsts_web_token() -> Result<String> {
             let now = Utc::now();
             if(now < expiry){
                 // 没过期，直接返回
-                return Ok(db_select("xsts_web_token").await.unwrap().value);
+                return Ok(
+                    xsts_web_token{
+                        web_token: db_select("xsts_web_token").await.unwrap().value,
+                        uhs: db_select("xsts_web_token_uhs").await.unwrap().value,
+                    }
+                );
             }
         }
     }
@@ -93,7 +98,11 @@ async fn get_xsts_web_token() -> Result<String> {
             let token: response = serde_json::from_str(&response_text).unwrap();
             db_insert("xsts_web_token", &token.Token).await.unwrap();
             db_insert("xsts_web_token_not_after", &token.NotAfter).await.unwrap();
-            return Ok(token.Token);
+            db_insert("xsts_web_token_uhs", &token.DisplayClaims.xui[0].uhs).await.unwrap();
+            return Ok(xsts_web_token{
+                web_token: token.Token,
+                uhs: token.DisplayClaims.xui[0].uhs.clone(),
+            });
         }
         _ => {
             return Err(anyhow!("xsts_web_token fail to get, status code:{}", response_code));
@@ -101,7 +110,7 @@ async fn get_xsts_web_token() -> Result<String> {
     }
 }
 
-async fn get_xsts_stream_token() -> Result<String> {
+pub async fn get_xsts_stream_token() -> Result<String> {
     {
         // 检查数据库中的xsts_web_token是否存在且未过期
         if let Ok(config) = db_select("xsts_stream_token_not_after").await {
