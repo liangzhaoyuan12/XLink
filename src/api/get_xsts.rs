@@ -43,9 +43,9 @@ struct XuiClaim {
     uhs: String                 // 用户句柄标识
 }
 
-struct xsts_web_token{
-    web_token:String,
-    uhs:String,
+pub struct xsts_web_token{
+    pub web_token:String,
+    pub uhs:String,
 }
 
 /* 网络获取token */
