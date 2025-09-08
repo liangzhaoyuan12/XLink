@@ -16,3 +16,4 @@ pub mod get_sisu_token;
 pub mod get_xsts;
 pub mod get_stream_token;
 pub mod get_console;
+pub mod get_session_id;
