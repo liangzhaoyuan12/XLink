@@ -1,6 +1,7 @@
 // 1.7 authenticateUserUsingCode
 // 1.8.1刷新userToken
 use anyhow::anyhow;
+use chrono::Duration;
 // use anyhow::Ok;
 use serde::{Serialize, Deserialize};
 use reqwest::Client;
@@ -32,18 +33,18 @@ struct refresh_payload{
 struct response{
     access_token: String,
     refresh_token: String,
-    expires_on: String,
+    expires_in: i64,
 }
 use crate::api::get_code_challange::code_challenge;
 pub async fn get_user_token() ->  Result<String> {
     {
-        match db_select("user_token_expires_on").await {
+        match db_select("user_token_not_after").await {
             Ok(time_value) => {
                 let now = Utc::now();
-                let expire = time_value.value;
-                let expire_time:DateTime<Utc> = DateTime::from_str(&expire).unwrap();
+                let user_token_not_after = time_value.value;
+                let user_token_not_after:DateTime<Utc> = DateTime::from_str(&user_token_not_after).unwrap();
 
-                if(now < expire_time){
+                if(now < user_token_not_after){
                     // 没过期
                     let user_token_access_token = db_select("user_token_access_token").await.unwrap().value;
                     return Ok(user_token_access_token);
@@ -78,12 +79,15 @@ pub async fn get_user_token() ->  Result<String> {
     match response_code {
         200 => {
             let response :response = serde_json::from_str(&response_text)?;
-            let user_token_expires_on = response.expires_on;
+            let user_token_expires_in = response.expires_in;
+            let now = Utc::now();
+            let user_token_not_after = now + Duration::seconds(user_token_expires_in);
+            let user_token_not_after = user_token_not_after.to_rfc3339();
             let user_token_access_token = response.access_token;
             let user_token_refresh_token = response.refresh_token;
             db_insert("user_token_access_token", &user_token_access_token).await?;
             db_insert("user_token_refresh_token", &user_token_refresh_token).await?;
-            db_insert("user_token_expires_on", &user_token_expires_on).await?;
+            db_insert("user_token_not_after", &user_token_not_after).await?;
 
             return Ok(user_token_access_token);
         }
@@ -117,12 +121,14 @@ async fn refresh_token() -> Result<String> {
     match response_code {
         200 => {
             let response:response = serde_json::from_str(&response_text).unwrap();
-            let user_token_expires_on = response.expires_on;
+            let user_token_expires_in = response.expires_in;
+            let user_token_not_after = Utc::now() + Duration::seconds(user_token_expires_in);
+            let user_token_not_after = user_token_not_after.to_rfc3339();
             let user_token_access_token = response.access_token;
             let user_token_refresh_token = response.refresh_token;
             db_insert("user_token_access_token", &user_token_access_token).await?;
             db_insert("user_token_refresh_token", &user_token_refresh_token).await?;
-            db_insert("user_token_expires_on", &user_token_expires_on).await?;
+            db_insert("user_token_not_after", &user_token_not_after).await?;
 
             return Ok(user_token_access_token);
         }
