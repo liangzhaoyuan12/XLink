@@ -58,7 +58,7 @@ pub async fn get_user_token() ->  Result<String> {
     }
     let payload = Payload{
         client_id: "000000004c20a908".to_string(),
-        code: db_select("sisu_code").await.unwrap().value,
+        code: db_select("sisu_code").await.expect("未获取到sisu_code, 请确认已经登陆微软帐号").value,
         code_verifier: code_challenge::new().await.verifier,
         grant_type: "authorization_code".to_string(),
         redirect_uri: "ms-xal-000000004c20a908://auth".to_string(),
