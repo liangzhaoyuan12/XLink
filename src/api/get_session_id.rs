@@ -3,6 +3,21 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use crate::api::get_stream_token::get_stream_token;
 use anyhow::{anyhow, Result};
+use crate::db::{db_insert::db_insert, db_select::db_select};
+
+/**
+ * 从status判断是否已经获取过session_id
+ * 每次串流都要重新获取session_id
+ * 在串流关闭时, 需要手动将session_status设置为false
+ * (一定一定一定(重要的事情说三遍)要程序手动设置session_status, 否则会一直占用session_id, 无法获取正确的session_id)
+ * 
+ * true: 已经获取过session_id(正在串流或者准备串流)
+ *      session_id将从数据库中获取
+ * 
+ * false: 未获取过session_id(未串流, 或者串流关闭)
+ *      session_id需要重新获取
+ */
+static mut session_status: bool = false;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct payload {
@@ -33,6 +48,11 @@ struct response {
 }
 
 pub async fn get_session_id(host_id: String) -> Result<String> {
+
+    if(get_session_status()){
+        return Ok(db_select("session_id").await.unwrap().value);
+    }
+
     let device_info = r#"
     {
         "appInfo": {
@@ -106,11 +126,27 @@ pub async fn get_session_id(host_id: String) -> Result<String> {
     match response_code {
         200 => {
             let response:response = serde_json::from_str(&response_text).unwrap();
-            return Ok(response.sessionId);
+            let session_id = response.sessionId;
+            // 将session_status设置为true, 证明数据库的session_id有效
+            set_session_status(true);
+            db_insert("session_id", &session_id).await.unwrap();
+            return Ok(session_id);
         }
         _ => {
             return Err(anyhow!("session_id fail to get, status code:{}", response_code));
         }
     }
     
+}
+
+pub fn set_session_status(status: bool) {
+    unsafe {
+        session_status = status;
+    }
+} 
+
+pub fn get_session_status() -> bool {
+    unsafe {
+        return session_status;
+    }
 }
