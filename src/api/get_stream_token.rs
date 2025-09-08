@@ -55,7 +55,7 @@ struct Environment {
     AuthBaseUri: Option<String>,
 }
 
-pub async fn get_stream() -> Result<String> {
+pub async fn get_stream_token() -> Result<String> {
 
     {
         // 检查数据库中的stream_token是否存在且未过期
