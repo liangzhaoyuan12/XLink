@@ -17,7 +17,7 @@ use crate::db::{db_insert::db_insert, db_select::db_select};
  * false: 未获取过session_id(未串流, 或者串流关闭)
  *      session_id需要重新获取
  */
-static mut session_status: bool = false;
+static mut session_id_status: bool = false;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct payload {
@@ -46,12 +46,17 @@ struct response {
     sessionPath: String,
     state: String,
 }
+/* 可接受host_id为空, 若为空,则必须session_id_status为true, 并且数据库存在session_id */
+pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
 
-pub async fn get_session_id(host_id: String) -> Result<String> {
-
-    if(get_session_status()){
-        return Ok(db_select("session_id").await.unwrap().value);
+    if(host_id.is_none()){
+        if(get_session_id_status()){
+            return Ok(db_select("session_id").await.unwrap().value);
+        }
+        return Err(anyhow!("host_id is none and session_id_status is false"));
     }
+    let host_id = host_id.unwrap();
+    
 
     let device_info = r#"
     {
@@ -128,7 +133,7 @@ pub async fn get_session_id(host_id: String) -> Result<String> {
             let response:response = serde_json::from_str(&response_text).unwrap();
             let session_id = response.sessionId;
             // 将session_status设置为true, 证明数据库的session_id有效
-            set_session_status(true);
+            set_session_id_status(true);
             db_insert("session_id", &session_id).await.unwrap();
             return Ok(session_id);
         }
@@ -139,14 +144,14 @@ pub async fn get_session_id(host_id: String) -> Result<String> {
     
 }
 
-pub fn set_session_status(status: bool) {
+pub fn set_session_id_status(status: bool) {
     unsafe {
-        session_status = status;
+        session_id_status = status;
     }
 } 
 
-pub fn get_session_status() -> bool {
+pub fn get_session_id_status() -> bool {
     unsafe {
-        return session_status;
+        return session_id_status;
     }
 }
