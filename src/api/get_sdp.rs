@@ -26,22 +26,22 @@ struct Exchange {
 }
 pub async fn get_sdp() -> Result<String>{
     let client = Client::new();
-    let stream_token = get_stream_token().await.unwrap();
+    let stream_token = get_stream_token().await?;
     let Authorization = format!("Bearer {}", stream_token);
-    let session_id = get_session_id(None).await.unwrap();
+    let session_id = get_session_id(None).await?;
     let url = format!("https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/{}/sdp", session_id);
     let response = client.get(url)
         .header("Content-Type", "application/json")
         .header("Authorization", Authorization)
-        .send().await.unwrap();
+        .send().await?;
     let response_code = response.status().as_u16();
     if response_code != 200 {
         return Err(anyhow!("failed to get sdp, response code: {response_code}"));
     }
-    let response_body = response.text().await.unwrap();
-    let response: SdpResponse = serde_json::from_str(&response_body).unwrap();
+    let response_body = response.text().await?;
+    let response: SdpResponse = serde_json::from_str(&response_body)?;
     let response = response.exchangeResponse;
-    let response: Exchange = serde_json::from_str(&response).unwrap();
+    let response: Exchange = serde_json::from_str(&response)?;
     let sdp = response.sdp;
     return Ok(sdp);
 }
