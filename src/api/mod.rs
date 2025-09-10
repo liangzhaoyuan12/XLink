@@ -19,3 +19,5 @@ pub mod get_console;
 pub mod get_session_id;
 pub mod get_session_status;
 pub mod get_session_config;
+
+pub mod close_session;
