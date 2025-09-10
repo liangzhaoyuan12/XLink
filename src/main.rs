@@ -17,6 +17,7 @@ mod api;
 mod db;
 mod web_api;
 mod get_path;
+mod web_rtc;
 
 #[tokio::main]
 async fn main() {
