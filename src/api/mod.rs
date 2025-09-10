@@ -20,5 +20,6 @@ pub mod get_session_id;
 pub mod get_session_status;
 pub mod get_session_config;
 pub mod send_sdp;
+pub mod get_sdp;
 
 pub mod close_session;
