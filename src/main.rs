@@ -18,6 +18,7 @@ mod db;
 mod web_api;
 mod get_path;
 mod web_rtc;
+mod media;
 
 #[tokio::main]
 async fn main() {

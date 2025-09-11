@@ -200,6 +200,7 @@ pub async fn init() -> Result<()> {
     check_status::check_status(&peer_connection).await;
 
     // 分离音频和视频, 并将音频和视频发送到指定的IP和端口
+    // 生成sdp文件
     divide_audio_video(&peer_connection).await;
 
 
