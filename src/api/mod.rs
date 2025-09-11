@@ -22,5 +22,6 @@ pub mod get_session_config;
 pub mod send_sdp;
 pub mod get_sdp;
 pub mod send_ice;
+pub mod get_ice;
 
 pub mod close_session;
