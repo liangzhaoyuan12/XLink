@@ -6,6 +6,7 @@ use webrtc::ice_transport::ice_server::RTCIceServer;
 use webrtc::data_channel::data_channel_init::RTCDataChannelInit;
 use webrtc::api::media_engine::MediaEngine;
 use crate::api::send_sdp::send_sdp;
+use crate::web_rtc::divide_audio_video::divide_audio_video;
 use tokio::time::{sleep, Duration};
 use crate::api::get_sdp::get_sdp;
 use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
@@ -103,10 +104,52 @@ pub async fn init() -> Result<()> {
     channel_config.protocol = Some("messageV1".to_string());
     peer_connection.create_data_channel("message", Some(channel_config)).await.unwrap();
 
-
+    // 设置本地的sdp
     let sdp_offer = peer_connection.create_offer(None).await.unwrap();
+    let mut sdp_str = sdp_offer.sdp;
+
+    if !sdp_str.contains("b=AS:") {
+        // 插入视频码率限制（默认10MHz）
+        if let Some(pos) = sdp_str.find("m=video") {
+            let insert_pos = pos;
+            let code = format!("b=AS:{}\r\n",code_rate::get_video_code_rate().await);
+            sdp_str.insert_str(insert_pos, &code);
+        }
+        // 插入音频码率限制（默认64kbps）
+        if let Some(pos) = sdp_str.find("m=audio") {
+            let insert_pos = pos;
+            let code = format!("b=AS:{}\r\n",code_rate::get_audio_code_rate().await);
+            sdp_str.insert_str(insert_pos, &code);
+        }
+    }else {
+        // 对应如果已经存在b=AS:，则替换视频码率限制
+        // 替换视频码率限制
+        if let Some(video_pos) = sdp_str.find("m=video") {
+            if let Some(b_pos) = sdp_str[video_pos..].find("b=AS:") {
+                let start = video_pos + b_pos;
+                if let Some(end) = sdp_str[start..].find("\r\n") {
+                    let end_pos = start + end + 2;
+                    let new_code = format!("b=AS:{}\r\n", code_rate::get_video_code_rate().await);
+                    sdp_str.replace_range(start..end_pos, &new_code);
+                }
+            }
+        }
+
+        // 替换音频码率限制
+        if let Some(audio_pos) = sdp_str.find("m=audio") {
+            if let Some(b_pos) = sdp_str[audio_pos..].find("b=AS:") {
+                let start = audio_pos + b_pos;
+                if let Some(end) = sdp_str[start..].find("\r\n") {
+                    let end_pos = start + end + 2;
+                    let new_code = format!("b=AS:{}\r\n", code_rate::get_audio_code_rate().await);
+                    sdp_str.replace_range(start..end_pos, &new_code);
+                }
+            }
+        }
+    }
+    let sdp_offer = RTCSessionDescription::offer(sdp_str.clone()).unwrap();
     peer_connection.set_local_description(sdp_offer.clone()).await.unwrap();
-    let sdp_str = sdp_offer.sdp;
+
     
     send_sdp(sdp_str).await.unwrap();
 
@@ -156,7 +199,7 @@ pub async fn init() -> Result<()> {
     // 阻塞在检查状态上
     check_status::check_status(&peer_connection).await;
 
-    
+    divide_audio_video(&peer_connection).await;
 
 
 
