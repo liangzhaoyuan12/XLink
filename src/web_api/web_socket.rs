@@ -213,22 +213,25 @@ async fn get_sisu_login_url() {
 
 // 返回主机列表的json示例
 // {
-//   "console": [
-//     {
-//       "id": "F4001D0F950AA28A",
-//       "name": "客厅 Xbox",
-//       "locale": "zh-Hans-SG",
-//       "powerState": "ConnectedStandby",
-//       "consoleType": "XboxSeriesS"
-//     },
-//     {
-//       "id": "另一个ID",
-//       "name": "另一个名称",
-//       "locale": "另一个地区",
-//       "powerState": "另一个状态",
-//       "consoleType": "另一个类型"
-//     }
-//   ]
+//   "key": "console_list",
+//   "value": {
+//     "console": [
+//       {
+//         "id": "F4001D0F950AA28A",
+//         "name": "客厅 Xbox",
+//         "locale": "zh-Hans-SG",
+//         "powerState": "ConnectedStandby",
+//         "consoleType": "XboxSeriesS"
+//       },
+//       {
+//         "id": "B123456789ABCDEF",
+//         "name": "卧室 Xbox",
+//         "locale": "en-US",
+//         "powerState": "On",
+//         "consoleType": "XboxSeriesX"
+//       }
+//     ]
+//   }
 // }
 use crate::api::get_console::{get_console, Console};
 #[derive(Debug, Serialize, Deserialize)]
