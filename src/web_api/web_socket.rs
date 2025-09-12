@@ -212,6 +212,10 @@ async fn get_sisu_login_url() {
 }
 
 // 返回主机列表的json示例
+// value里面是字符串, 为了方便直观的查看, 这里的value显示的不是字符串
+// 但是在实际的程序中, value应该是一个字符串
+// 实际正确的json在下面
+// 注意注意注意: 这里的value是字符串, 不是json, 实际值为json字符串
 // {
 //   "key": "console_list",
 //   "value": {
@@ -232,6 +236,12 @@ async fn get_sisu_login_url() {
 //       }
 //     ]
 //   }
+// }
+// 
+// 正确的json示例
+// {
+//   "key": "console_list",
+//   "value": "{\"console\":[{\"id\":\"F4001D0F950AA28A\",\"name\":\"客厅 Xbox\",\"locale\":\"zh-Hans-SG\",\"powerState\":\"ConnectedStandby\",\"consoleType\":\"XboxSeriesS\"}]}"
 // }
 use crate::api::get_console::{get_console, Console};
 #[derive(Debug, Serialize, Deserialize)]

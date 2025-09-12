@@ -204,8 +204,11 @@
                 loadingElement.classList.add('hidden');
                 consoleContainer.classList.remove('hidden');
                 
+                // 解析嵌套的JSON字符串
+                const consoleData = JSON.parse(data.value);
+                
                 // 显示主机列表
-                displayConsoleList(data.value.console);
+                displayConsoleList(consoleData.console);
             }
         };
         
@@ -266,6 +269,12 @@
         function displayConsoleList(consoles) {
             // 清空现有内容
             consoleContainer.innerHTML = '';
+            
+            // 检查是否有主机数据
+            if (!consoles || consoles.length === 0) {
+                consoleContainer.innerHTML = '<div class="loading">未找到主机</div>';
+                return;
+            }
             
             // 为每个主机创建元素
             consoles.forEach(console => {
