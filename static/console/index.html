@@ -297,13 +297,13 @@
                             <span class="power-state ${powerStateClass}">${powerStateText}</span>
                         </div>
                     </div>
-                    <button class="btn btn-stream" data-id="${console.id}">开始串流</button>
+                    <button class="btn btn-stream" data-id="${console.id}">选择主机</button>
                 `;
                 
                 consoleContainer.appendChild(consoleItem);
             });
             
-            // 为所有串流按钮添加事件监听器
+            // 为所有选择主机按钮添加事件监听器
             document.querySelectorAll('.btn-stream').forEach(button => {
                 button.addEventListener('click', function() {
                     const consoleId = this.getAttribute('data-id');
@@ -312,14 +312,14 @@
             });
         }
         
-        // 发送串流命令
+        // 发送选择主机命令
         function sendStreamCommand(consoleId) {
             const command = {
                 "key": "console_id",
                 "value": consoleId
             };
             socket.send(JSON.stringify(command));
-            console.log('已发送串流命令:', command);
+            console.log('已发送选择主机命令:', command);
         }
         
         // 页面加载完成后自动获取主机列表

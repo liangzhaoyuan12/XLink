@@ -188,6 +188,9 @@ async fn handle_config(config: Config, who: SocketAddr) {
                 "sisu_state" => {
                     save_sisu_state(&config.value).await;
                 }
+                "console_id" => {
+                    save_console_id(&config.value).await;
+                }
 
                 // 处理未匹配指令
                 _ => {
@@ -265,4 +268,8 @@ async fn save_sisu_code(sisu_code: &str) {
 }
 async fn save_sisu_state(sisu_state: &str) {
     db::db_insert::db_insert("sisu_state", sisu_state).await.unwrap();
+}
+use crate::api::get_session_id::get_session_id;
+async fn save_console_id(console_id: &str) {
+    get_session_id(Some(console_id.to_string())).await.unwrap();
 }
