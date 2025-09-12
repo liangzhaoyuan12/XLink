@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xbox主机控制台</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 20px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .view-toggle {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+        
+        .btn-stream {
+            background-color: #28a745;
+            color: white;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+        
+        .view-toggle .btn {
+            background-color: #e9ecef;
+            color: #495057;
+        }
+        
+        .view-toggle .btn.active {
+            background-color: #007bff;
+            color: white;
+        }
+        
+        .console-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .console-item {
+            background-color: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .console-item.list-view {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .console-info {
+            flex-grow: 1;
+        }
+        
+        .console-name {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .console-details {
+            font-size: 14px;
+            color: #6c757d;
+        }
+        
+        .console-type {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 10px;
+            background-color: #e9ecef;
+            color: #495057;
+        }
+        
+        .power-state {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        
+        .power-on {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .power-standby {
+            background-color: #ffc107;
+            color: #000;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 24px;
+            color: #6c757d;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .list-view .console-item {
+            display: flex;
+            flex-direction: row;
+        }
+        
+        .grid-view .console-item {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Xbox主机控制台</h1>
+            <div>
+                <button id="refreshBtn" class="btn btn-primary">刷新主机列表</button>
+                <div class="view-toggle">
+                    <button id="listViewBtn" class="btn active">列表视图</button>
+                    <button id="gridViewBtn" class="btn">图标视图</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="loading" class="loading hidden">
+            加载中...
+        </div>
+        
+        <div id="consoleContainer" class="console-list grid-view">
+            <!-- 主机列表将通过JavaScript动态生成 -->
+        </div>
+    </div>
+
+    <script>
+        // WebSocket连接
+        const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+        const host = window.location.host;
+        const socket = new WebSocket(`${protocol}://${host}/ws`);
+        
+        // DOM元素
+        const refreshBtn = document.getElementById('refreshBtn');
+        const listViewBtn = document.getElementById('listViewBtn');
+        const gridViewBtn = document.getElementById('gridViewBtn');
+        const consoleContainer = document.getElementById('consoleContainer');
+        const loadingElement = document.getElementById('loading');
+        
+        // 当前视图模式
+        let currentView = 'grid'; // 'list' 或 'grid'
+        
+        // WebSocket连接成功
+        socket.onopen = function(event) {
+            console.log('WebSocket连接已建立');
+        };
+        
+        // 监听WebSocket消息
+        socket.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+            
+            if (data.key === 'console_list') {
+                // 隐藏加载状态
+                loadingElement.classList.add('hidden');
+                consoleContainer.classList.remove('hidden');
+                
+                // 显示主机列表
+                displayConsoleList(data.value.console);
+            }
+        };
+        
+        // WebSocket连接错误
+        socket.onerror = function(error) {
+            console.error('WebSocket错误:', error);
+        };
+        
+        // WebSocket连接关闭
+        socket.onclose = function(event) {
+            console.log('WebSocket连接已关闭');
+        };
+        
+        // 刷新主机列表
+        refreshBtn.addEventListener('click', function() {
+            // 显示加载状态
+            consoleContainer.classList.add('hidden');
+            loadingElement.classList.remove('hidden');
+            
+            // 发送获取主机列表的命令
+            const command = {
+                "key": "commands",
+                "value": "get_console"
+            };
+            socket.send(JSON.stringify(command));
+        });
+        
+        // 切换到列表视图
+        listViewBtn.addEventListener('click', function() {
+            currentView = 'list';
+            listViewBtn.classList.add('active');
+            gridViewBtn.classList.remove('active');
+            consoleContainer.classList.remove('grid-view');
+            consoleContainer.classList.add('list-view');
+            updateConsoleItemsView();
+        });
+        
+        // 切换到图标视图
+        gridViewBtn.addEventListener('click', function() {
+            currentView = 'grid';
+            gridViewBtn.classList.add('active');
+            listViewBtn.classList.remove('active');
+            consoleContainer.classList.remove('list-view');
+            consoleContainer.classList.add('grid-view');
+            updateConsoleItemsView();
+        });
+        
+        // 更新主机项的视图样式
+        function updateConsoleItemsView() {
+            const items = document.querySelectorAll('.console-item');
+            items.forEach(item => {
+                item.classList.remove('list-view', 'grid-view');
+                item.classList.add(currentView + '-view');
+            });
+        }
+        
+        // 显示主机列表
+        function displayConsoleList(consoles) {
+            // 清空现有内容
+            consoleContainer.innerHTML = '';
+            
+            // 为每个主机创建元素
+            consoles.forEach(console => {
+                const consoleItem = document.createElement('div');
+                consoleItem.className = `console-item ${currentView}-view`;
+                
+                // 根据电源状态设置CSS类
+                const powerStateClass = console.powerState === 'On' ? 'power-on' : 'power-standby';
+                const powerStateText = console.powerState === 'On' ? '开机' : '待机';
+                
+                consoleItem.innerHTML = `
+                    <div class="console-info">
+                        <div class="console-name">${console.name}</div>
+                        <div class="console-details">
+                            ID: ${console.id}<br>
+                            语言: ${console.locale}
+                        </div>
+                        <div>
+                            <span class="console-type">${console.consoleType}</span>
+                            <span class="power-state ${powerStateClass}">${powerStateText}</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-stream" data-id="${console.id}">开始串流</button>
+                `;
+                
+                consoleContainer.appendChild(consoleItem);
+            });
+            
+            // 为所有串流按钮添加事件监听器
+            document.querySelectorAll('.btn-stream').forEach(button => {
+                button.addEventListener('click', function() {
+                    const consoleId = this.getAttribute('data-id');
+                    sendStreamCommand(consoleId);
+                });
+            });
+        }
+        
+        // 发送串流命令
+        function sendStreamCommand(consoleId) {
+            const command = {
+                "key": "console_id",
+                "value": consoleId
+            };
+            socket.send(JSON.stringify(command));
+            console.log('已发送串流命令:', command);
+        }
+        
+        // 页面加载完成后自动获取主机列表
+        window.addEventListener('load', function() {
+            // 显示加载状态
+            consoleContainer.classList.add('hidden');
+            loadingElement.classList.remove('hidden');
+            
+            // 发送获取主机列表的命令
+            const command = {
+                "key": "commands",
+                "value": "get_console"
+            };
+            socket.send(JSON.stringify(command));
+        });
+    </script>
+</body>
+</html>
