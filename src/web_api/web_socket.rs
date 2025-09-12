@@ -167,6 +167,10 @@ async fn handle_config(config: Config, who: SocketAddr) {
                     get_sisu_login_url().await;
                 }
 
+                "get_console" => {
+                    get_console_ws().await;
+                }
+
                 // 处理commands未匹配指令
                 _ => {
                     println!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
@@ -205,6 +209,40 @@ async fn get_sisu_login_url() {
             key: "sisu_login_url".to_string(), 
             value: redirect_url 
         }).await;
+}
+
+// 返回主机列表的json示例
+// {
+//   "console": [
+//     {
+//       "id": "F4001D0F950AA28A",
+//       "name": "客厅 Xbox",
+//       "locale": "zh-Hans-SG",
+//       "powerState": "ConnectedStandby",
+//       "consoleType": "XboxSeriesS"
+//     },
+//     {
+//       "id": "另一个ID",
+//       "name": "另一个名称",
+//       "locale": "另一个地区",
+//       "powerState": "另一个状态",
+//       "consoleType": "另一个类型"
+//     }
+//   ]
+// }
+use crate::api::get_console::{get_console, Console};
+#[derive(Debug, Serialize, Deserialize)]
+struct ConsoleList {
+    console: Vec<Console>,
+}
+async fn get_console_ws() {
+    let console = get_console().await.unwrap();
+    let console_list = ConsoleList { console };
+    let console_str = serde_json::to_string(&console_list).unwrap();
+    send_config(Config {
+        key: "console_list".to_string(),
+        value: console_str,
+    }).await;
 }
 // -------------------- 存放非commands指令响应函数 --------------------
 use crate::db;
