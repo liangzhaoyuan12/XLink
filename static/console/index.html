@@ -320,6 +320,9 @@
             };
             socket.send(JSON.stringify(command));
             console.log('已发送选择主机命令:', command);
+            
+            // 发送命令后重定向到根目录
+            window.location.href = '/';
         }
         
         // 页面加载完成后自动获取主机列表
