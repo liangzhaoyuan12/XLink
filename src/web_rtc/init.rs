@@ -94,16 +94,16 @@ pub async fn init() -> Result<()> {
         protocol: Some("1.0".to_string()),
         ..Default::default()
     };
-    peer_connection.create_data_channel("input", Some(channel_config)).await.unwrap();
+    let input_channel = peer_connection.create_data_channel("input", Some(channel_config)).await.unwrap();
     let mut channel_config = RTCDataChannelInit {
         protocol: Some("chatV1".to_string()),
         ..Default::default()
     };
-    peer_connection.create_data_channel("chat", Some(channel_config.clone())).await.unwrap();
+    let chat_channel = peer_connection.create_data_channel("chat", Some(channel_config.clone())).await.unwrap();
     channel_config.protocol = Some("controlV1".to_string());
-    peer_connection.create_data_channel("control", Some(channel_config.clone())).await.unwrap();
+    let control_channel = peer_connection.create_data_channel("control", Some(channel_config.clone())).await.unwrap();
     channel_config.protocol = Some("messageV1".to_string());
-    peer_connection.create_data_channel("message", Some(channel_config)).await.unwrap();
+    let message_channel = peer_connection.create_data_channel("message", Some(channel_config)).await.unwrap();
 
     // 设置本地的sdp
     let sdp_offer = peer_connection.create_offer(None).await.unwrap();

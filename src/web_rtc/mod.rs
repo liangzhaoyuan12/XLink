@@ -5,6 +5,8 @@ pub mod check_status;
 pub mod send_rtp_to_udp;
 pub mod divide_audio_video;
 pub mod code_rate;
+pub mod close;
+pub mod channel;
 
 
 
