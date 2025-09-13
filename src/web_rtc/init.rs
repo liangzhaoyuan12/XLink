@@ -18,6 +18,7 @@ use crate::api::send_ice::send_ice;
 use crate::api::get_session_status::get_session_status;
 use crate::api::get_ice::get_ice;
 use super::*;
+use crate::media::media_ctrl;
 
 pub async fn init() -> Result<()> {
     // 等待主机就绪
@@ -166,7 +167,7 @@ pub async fn init() -> Result<()> {
         } else {
             // 等待500毫秒, 再次尝试获取SDP
             sleep(Duration::from_millis(500)).await;
-            count + 1;
+            count += 1;
             if(count >= max_time) {
                 return Err(anyhow!("Failed to get SDP from server"));
             }
@@ -203,7 +204,8 @@ pub async fn init() -> Result<()> {
     // 生成sdp文件
     divide_audio_video(&peer_connection).await;
 
-
+    // 播放
+    media_ctrl::play().await;
 
     unimplemented!();
 }
