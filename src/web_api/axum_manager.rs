@@ -39,7 +39,7 @@ pub async fn axum_init() {
             TraceLayer::new_for_http()
                 .make_span_with(DefaultMakeSpan::default().include_headers(true)),
         );
-    let addr = "0.0.0.0:3000";
+    let addr = "0.0.0.0:3200";
 
     println!("🚀 服务已启动：http://{}", addr);
 
