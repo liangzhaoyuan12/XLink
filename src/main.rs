@@ -20,9 +20,9 @@ mod get_path;
 mod web_rtc;
 mod media;
 
-#[tokio::main]
-async fn main() {
-    let jwt = &*jwt_instance;
+
+fn main() {
+    // let jwt = &*jwt_instance;
     // println!("jwt:{:?}\n", jwt);
 
     // let sig = api::get_signature::get_signature("https://device.auth.xboxlive.com/device/authenticate", "", "test", &jwt_instance);
@@ -45,6 +45,17 @@ async fn main() {
     //     println!("No config found");
     // }
 
-    println!("{}",jwt.x_b64);
-    axum_init().await;
+    // println!("{}",jwt.x_b64);
+
+    // 启动 Axum 服务（异步）
+    std::thread::spawn(|| {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            axum_init().await;
+            println!("Axum 服务已启动");
+        });
+    });
+    println!("跳出循环");
+    loop {
+        
+    }
 }
