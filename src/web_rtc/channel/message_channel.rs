@@ -3,9 +3,9 @@ use serde_json::json;
 use webrtc::data_channel::RTCDataChannel;
 use serde::{Deserialize, Serialize};
 use bytes::Bytes;
-
 use crate::web_rtc::channel;
 
+// 用以标志是否成功握手
 pub static mut IS_ACK: bool = false;
 #[derive(Serialize, Deserialize, Debug)]
 struct Ack {

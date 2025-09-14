@@ -12,6 +12,7 @@ use crate::api::get_jwt::jwt;
 use crate::db::{db_delete::db_delete, db_insert::db_insert, db_select::db_select};
 use crate::web_api::axum_manager::axum_init;
 use api::get_jwt::jwt_instance;
+use runtime::GLOBAL_RUNTIME;
 
 mod api;
 mod db;
@@ -19,6 +20,8 @@ mod web_api;
 mod get_path;
 mod web_rtc;
 mod media;
+mod controller;
+mod runtime;
 
 
 fn main() {
@@ -48,11 +51,15 @@ fn main() {
     // println!("{}",jwt.x_b64);
 
     // 启动 Axum 服务（异步）
-    std::thread::spawn(|| {
-        tokio::runtime::Runtime::new().unwrap().block_on(async {
-            axum_init().await;
-            println!("Axum 服务已启动");
-        });
+    // std::thread::spawn(|| {
+    //     tokio::runtime::Runtime::new().unwrap().block_on(async {
+    //         axum_init().await;
+    //         println!("Axum 服务已启动");
+    //     });
+    // });
+    GLOBAL_RUNTIME.spawn(async {
+        axum_init().await;
+        println!("Axum 服务已启动");
     });
     println!("跳出循环");
     loop {

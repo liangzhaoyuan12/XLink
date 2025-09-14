@@ -19,6 +19,7 @@ use crate::api::get_session_status::get_session_status;
 use crate::api::get_ice::get_ice;
 use super::*;
 use crate::media::media_ctrl;
+use super::channel::{message_channel::message_channel_init, control_channel::control_channel_init, input_channel::input_channel_init, chat_channel};
 
 pub async fn init() -> Result<()> {
     // 等待主机就绪
@@ -200,9 +201,20 @@ pub async fn init() -> Result<()> {
     // 阻塞在检查状态上
     check_status::check_status(&peer_connection).await;
 
+    // 并发进行初始化
+    // 4个通道
     // 分离音频和视频, 并将音频和视频发送到指定的IP和端口
     // 生成sdp文件
-    divide_audio_video(&peer_connection).await;
+
+    tokio::join!(
+        control_channel_init(control_channel), 
+        message_channel_init(message_channel),
+        input_channel_init(input_channel),
+
+        divide_audio_video(&peer_connection)
+    );
+
+    // divide_audio_video(&peer_connection).await;
 
     // 播放
     media_ctrl::play().await;

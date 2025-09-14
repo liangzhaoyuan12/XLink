@@ -1,0 +1,233 @@
+// 处理手柄的事件
+// 在这个函数对所有手柄的事件进行处理
+// 通过channel.rs的线程通信通道发送手柄状态
+// 这个函数是个死循环, 在axum在新开的线程初始化后, 主线程将会在这里等待手柄事件(阻塞)
+use super::channel;
+use std::collections::HashMap;
+use sdl2::controller::{Axis, Button, GameController};
+use sdl2::event::Event;
+use webrtc::rtcp::header::COUNT_MASK;
+use crate::runtime::GLOBAL_RUNTIME;
+use once_cell::sync::Lazy;
+// 必须持有手柄对象才可以获取事件
+static mut CONTROLLER_MAP: Lazy<HashMap<u32, GameController>> = Lazy::new(|| HashMap::new());
+pub fn handle_controller_event() {
+    let sdl_context = sdl2::init().unwrap();
+    // 在windows的环境下, 需要新开窗口, 窗口聚焦在前才能检测到手柄
+    // 在linux下不需要
+    // let video_subsystem = sdl_context.video().unwrap();
+    // let _window = video_subsystem
+    //     .window("手柄测试", 640, 480)
+    //     .position_centered()
+    //     .vulkan()
+    //     .build()
+    //     .unwrap();
+
+
+    let controller_subsystem = sdl_context.game_controller().unwrap();
+    // 事件队列
+    let mut event_pump = sdl_context.event_pump().unwrap();
+    // 必须持有手柄对象才可以获取事件
+
+    loop {
+        for event in event_pump.poll_iter() {
+            match event {
+                // 手柄连接事件
+                Event::ControllerDeviceAdded { timestamp, which } => {
+                    let controller = controller_subsystem.open(which).expect("failed to open controller");
+                    let id = controller.instance_id();
+                    unsafe {
+                        CONTROLLER_MAP.insert(id, controller);
+                    }
+                    let tx = channel::CONNECT_STATUS_CHANNEL.0.clone();
+                    GLOBAL_RUNTIME.spawn(async move {
+                        tx.send("controller connected".to_string()).await.unwrap();
+                    });
+                }
+                // 手柄断开事件
+                Event::ControllerDeviceRemoved { timestamp, which } => {
+                    unsafe {
+                        CONTROLLER_MAP.remove(&which);
+                    }
+                    let tx = channel::CONNECT_STATUS_CHANNEL.0.clone();
+                    GLOBAL_RUNTIME.spawn(async move {
+                        tx.send("controller disconnected".to_string()).await.unwrap();
+                    });
+                }
+                // 手柄摇杆事件
+                Event::ControllerAxisMotion { timestamp, which, axis, value } => {
+                    let tx = channel::AXIS_CHANNEL.0.clone();
+                    let mut message = String::new();
+                    match axis {
+                        Axis::LeftX => {
+                            message = format!("leftx = {}", value);
+                        }
+                        Axis::LeftY => {
+                            message = format!("lefty = {}", value);
+                        }
+                        Axis::RightX => {
+                            message = format!("rightx = {}", value);
+                        }
+                        Axis::RightY => {
+                            message = format!("righty = {}", value);
+                        }
+                        Axis::TriggerLeft => {
+                            message = format!("triggerleft = {}", value);
+                        }
+                        Axis::TriggerRight => {
+                            message = format!("triggerright = {}", value);
+                        }
+                    }
+                    tx.send(message).unwrap_or_else(|_| eprintln!("failed to send ControllerAxisMotion"));
+                }
+                // 手柄按钮按下事件
+                Event::ControllerButtonDown { timestamp, which, button } => {
+                    let tx = channel::BUTTON_CHANNEL.0.clone();
+                    let mut message = String::new();
+                    match button {
+                        Button::A => {
+                            message = format!("A = Down");
+                        }
+                        Button::X => {
+                            message = format!("X = Down");
+                        }
+                        Button::B => {
+                            message = format!("B = Down");
+                        }
+                        Button::Y => {
+                            message = format!("Y = Down");
+                        }
+                        // LB
+                        Button::LeftShoulder => {
+                            message = format!("LeftShoulder = Down");
+                        }
+                        // RB
+                        Button::RightShoulder => {
+                            message = format!("RightShoulder = Down");
+                        }
+                        // LS
+                        Button::LeftStick => {
+                            message = format!("LeftStick = Down");
+                        }
+                        // RS
+                        Button::RightStick => {
+                            message = format!("RightStick = Down");
+                        }
+                        // 左
+                        Button::DPadLeft => {
+                            message = format!("DPadLeft = Down");
+                        }
+                        // 右
+                        Button::DPadRight => {
+                            message = format!("DPadRight = Down");
+                        }
+                        // 上
+                        Button::DPadUp => {
+                            message = format!("DPadUp = Down");
+                        }
+                        // 下
+                        Button::DPadDown => {
+                            message = format!("DPadDown = Down");
+                        }
+                        // Xbox西瓜键
+                        Button::Guide => {
+                            message = format!("Guide = Down");
+                        }
+                        // Xbox 手柄的 View键, 中间偏左
+                        Button::Back => {
+                            message = format!("Back = Down");
+                        }
+                        // Xbox 手柄的 Menu键, 中间偏右
+                        Button::Start => {
+                            message = format!("Start = Down");
+                        }
+                        _ => {}
+                    }
+                    tx.send(message).unwrap_or_else(|_| eprintln!("failed to send ControllerButtonDown"));
+                }
+                Event::ControllerButtonUp { timestamp, which, button } => {
+                    let tx = channel::BUTTON_CHANNEL.0.clone();
+                    let mut message = String::new();
+                    match button {
+                        Button::A => {
+                            message = format!("A = Up");
+                        }
+                        Button::X => {
+                            message = format!("X = Up");
+                        }
+                        Button::B => {
+                            message = format!("B = Up");
+                        }
+                        Button::Y => {
+                            message = format!("Y = Up");
+                        }
+                        // LB
+                        Button::LeftShoulder => {
+                            message = format!("LeftShoulder = Up");
+                        }
+                        // RB
+                        Button::RightShoulder => {
+                            message = format!("RightShoulder = Up");
+                        }
+                        // LS
+                        Button::LeftStick => {
+                            message = format!("LeftStick = Up");
+                        }
+                        // RS
+                        Button::RightStick => {
+                            message = format!("RightStick = Up");
+                        }
+                        // 左
+                        Button::DPadLeft => {
+                            message = format!("DPadLeft = Up");
+                        }
+                        // 右
+                        Button::DPadRight => {
+                            message = format!("DPadRight = Up");
+                        }
+                        // 上
+                        Button::DPadUp => {
+                            message = format!("DPadUp = Up");
+                        }
+                        // 下
+                        Button::DPadDown => {
+                            message = format!("DPadDown = Up");
+                        }
+                        // Xbox西瓜键
+                        Button::Guide => {
+                            message = format!("Guide = Up");
+                        }
+                        // Xbox 手柄的 View键, 中间偏左
+                        Button::Back => {
+                            message = format!("Back = Up");
+                        }
+                        // Xbox 手柄的 Menu键, 中间偏右
+                        Button::Start => {
+                            message = format!("Start = Up");
+                        }
+                        _ => {}
+                    }
+                    tx.send(message).unwrap_or_else(|_| eprintln!("failed to send ControllerButtonUp"));
+                }
+                _ => {}
+            }
+        }
+    }
+
+}
+// 机身震动
+pub fn controller_rumble(low_frequency_rumble: u16, high_frequency_rumble: u16, duration_ms: u32) {
+    for controller in unsafe {CONTROLLER_MAP.iter_mut()} {
+        if(controller.1.has_rumble()) {
+            controller.1.set_rumble(low_frequency_rumble, high_frequency_rumble, duration_ms).unwrap();
+        }
+    }
+}
+// 扳机震动
+pub fn controller_rumble_trigger(left_rumble: u16, right_rumble: u16, duration_ms: u32) {
+    for controller in unsafe {CONTROLLER_MAP.iter_mut()} {
+        if(controller.1.has_rumble_triggers()) {
+            controller.1.set_rumble_triggers(left_rumble, right_rumble, duration_ms).unwrap();
+        }
+    }
+}

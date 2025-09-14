@@ -3,6 +3,7 @@ use serde_json::json;
 use webrtc::data_channel::RTCDataChannel;
 use super::message_channel::IS_ACK;
 use tokio::time::{sleep, Duration};
+use crate::controller::channel::CONNECT_STATUS_CHANNEL;
 
 // 在message通道获得握手应答后初始化
 // 先发送授权请求
@@ -33,7 +34,21 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
     sleep(Duration::from_millis(500)).await;
     control_channel.send_text(gamepad_connect()).await.unwrap();
 
-    todo!("使用sdl2检测手柄连接状态, 通过线程通信获得连接状态");
+    let mut rx = &CONNECT_STATUS_CHANNEL.1;
+    tokio::spawn(
+        async move{
+            loop {
+                if let Some(status) = rx.lock().await.recv().await {
+                    if(status == "controller connected") {
+                        control_channel.send_text(gamepad_connect()).await.unwrap();
+                    } else if (status == "controller disconnected") {
+                        control_channel.send_text(gamepad_disconnect()).await.unwrap();
+                    }
+                }
+            }
+        }
+    );
+    // 接下来将在异步任务自动处理手柄状态的变更事件
 
 
 
