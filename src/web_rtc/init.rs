@@ -22,6 +22,11 @@ use super::*;
 use super::turn::TurnServerConfig;
 use crate::media::media_ctrl;
 use super::channel::{message_channel::message_channel_init, control_channel::control_channel_init, input_channel::input_channel_init, chat_channel};
+use once_cell::sync::Lazy;
+
+pub static PEER_CONNECTION: Lazy<Arc<Mutex<Option<RTCPeerConnection>>>> = Lazy::new(|| {
+    Arc::new(Mutex::new(None))
+});
 
 pub async fn init() -> Result<()> {
     // 等待主机就绪
@@ -218,15 +223,14 @@ pub async fn init() -> Result<()> {
     check_status::check_status(&peer_connection).await;
 
     // 并发进行初始化
-    // 4个通道
-    // 分离音频和视频, 并将音频和视频发送到指定的IP和端口
-    // 生成sdp文件
-
     tokio::join!(
+        // 4个通道(chat通道没用到)
         control_channel_init(control_channel), 
         message_channel_init(message_channel),
         input_channel_init(input_channel),
 
+        // 分离音频和视频, 并将音频和视频发送到指定的IP和端口
+        // 生成sdp文件
         divide_audio_video(&peer_connection)
     );
 
@@ -234,6 +238,11 @@ pub async fn init() -> Result<()> {
 
     // 播放
     media_ctrl::play().await;
+
+    // 将连接设置为静态
+    // 方便对连接进行释放
+    let mut global_peer_conn = PEER_CONNECTION.lock().await;
+    *global_peer_conn = Some(peer_connection);
 
     unimplemented!();
 }

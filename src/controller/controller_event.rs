@@ -9,6 +9,11 @@ use sdl2::event::Event;
 use webrtc::rtcp::header::COUNT_MASK;
 use crate::runtime::GLOBAL_RUNTIME;
 use once_cell::sync::Lazy;
+use std::time::{Instant};
+use tokio::time::sleep;
+use tokio::time::Duration;
+use crate::web_rtc::close::close;
+
 // 必须持有手柄对象才可以获取事件
 static mut CONTROLLER_MAP: Lazy<HashMap<u32, GameController>> = Lazy::new(|| HashMap::new());
 pub fn handle_controller_event() {
@@ -29,8 +34,21 @@ pub fn handle_controller_event() {
     let mut event_pump = sdl_context.event_pump().unwrap();
     // 必须持有手柄对象才可以获取事件
 
+    let mut last_event_time = Instant::now();
+
+    GLOBAL_RUNTIME.spawn(async move{
+        loop {
+            sleep(Duration::from_secs(1)).await;
+            if last_event_time.elapsed() > Duration::from_secs(20*60) {
+                println!("手柄长时间(20分钟)无事件, 结束串流");
+                close().await;
+            }
+        }
+    });
+
     loop {
         for event in event_pump.poll_iter() {
+            last_event_time = Instant::now();
             match event {
                 // 手柄连接事件
                 Event::ControllerDeviceAdded { timestamp, which } => {

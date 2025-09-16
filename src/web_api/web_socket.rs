@@ -191,6 +191,9 @@ async fn handle_config(config: Config, who: SocketAddr) {
                 "stream_start" => {
                     _stream_start().await;
                 }
+                "close" => {
+                    _close().await;
+                }
 
                 // 处理commands未匹配指令
                 _ => {
@@ -362,6 +365,10 @@ async fn _get_turn() {
 use crate::web_rtc::init::init;
 async fn _stream_start() {
     init().await.unwrap();
+}
+use crate::web_rtc::close::close;
+async fn _close() {
+    close().await;
 }
 // -------------------- 存放非commands指令响应函数 --------------------
 use crate::db;
