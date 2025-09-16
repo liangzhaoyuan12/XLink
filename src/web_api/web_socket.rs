@@ -170,10 +170,31 @@ async fn handle_config(config: Config, who: SocketAddr) {
                 "get_console" => {
                     get_console_ws().await;
                 }
+                "get_volume" => {
+                    _get_volume().await;
+                }
+                "get_video_code_rate" => {
+                    _get_video_code_rate().await;
+                }
+                "get_audio_code_rate" => {
+                    _get_audio_code_rate().await;
+                }
+                "get_video_available" => {
+                    _get_video_available().await;
+                }
+                "get_audio_available" => {
+                    _get_audio_available().await;
+                }
+                "get_turn" => {
+                    _get_turn().await;
+                }
+                "stream_start" => {
+                    _stream_start().await;
+                }
 
                 // 处理commands未匹配指令
                 _ => {
-                    println!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
+                    eprintln!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
                 }
 
             }
@@ -191,10 +212,34 @@ async fn handle_config(config: Config, who: SocketAddr) {
                 "console_id" => {
                     save_console_id(&config.value).await;
                 }
+                "volume" => {
+                    save_volume(&config.value).await;
+                }
+                "video_code_rate" => {
+                    save_video_code_rate(&config.value).await;
+                }
+                "audio_code_rate" => {
+                    save_audio_code_rate(&config.value).await;
+                }
+                "video_available" => {
+                    save_video_available(&config.value).await;
+                }
+                "audio_available" => {
+                    save_audio_available(&config.value).await;
+                }
+                "turn_server" => {
+                    save_turn_server(&config.value).await;
+                }
+                "turn_username" => {
+                    save_turn_username(&config.value).await;
+                }
+                "turn_password" => {
+                    save_turn_password(&config.value).await;
+                }
 
                 // 处理未匹配指令
                 _ => {
-                    println!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
+                    eprintln!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
                 }
             }
         }
@@ -260,6 +305,64 @@ async fn get_console_ws() {
         value: console_str,
     }).await;
 }
+use crate::media::volume::get_volume;
+async fn _get_volume() {
+    let volume = get_volume().await;
+    send_config(Config 
+        {
+            key: "volume".to_string(),
+            value: volume.to_string()
+        }
+    ).await;
+}
+// 单位: kbps
+use crate::web_rtc::code_rate::get_video_code_rate;
+async fn _get_video_code_rate() {
+    let video_code_rate = get_video_code_rate().await;
+    send_config(Config {
+        key: "video_code_rate".to_string(),
+        value: video_code_rate.to_string(),
+    }).await;
+}
+// 单位: kbps
+use crate::web_rtc::code_rate::get_audio_code_rate;
+async fn _get_audio_code_rate() {
+    let audio_code_rate = get_audio_code_rate().await;
+    send_config(Config {
+        key: "audio_code_rate".to_string(),
+        value: audio_code_rate.to_string(),
+    }).await;
+}
+use crate::media::media_ctrl::get_video_available;
+async fn _get_video_available() {
+    let video_available = get_video_available().await;
+    send_config(Config {
+        key: "video_available".to_string(),
+        value: video_available.to_string()
+    }).await;
+}
+use crate::media::media_ctrl::get_audio_available;
+async fn _get_audio_available() {
+    let audio_available = get_audio_available().await;
+    send_config(Config {
+        key: "audio_available".to_string(),
+        value: audio_available.to_string()
+    }).await;
+}
+use crate::web_rtc::turn::TurnServerConfig;
+async fn _get_turn() {
+    if let Some(turn) = TurnServerConfig::get().await {
+        send_config(Config { key: "turn_server".to_string(), value: turn.server }).await;
+        send_config(Config { key: "turn_username".to_string(), value: turn.username }).await;
+        send_config(Config { key: "turn_password".to_string(), value: turn.password }).await;
+    } else {
+        send_config(Config { key: "turn".to_string(), value: "none".to_string() }).await;
+    }
+}
+use crate::web_rtc::init::init;
+async fn _stream_start() {
+    init().await.unwrap();
+}
 // -------------------- 存放非commands指令响应函数 --------------------
 use crate::db;
 
@@ -272,4 +375,33 @@ async fn save_sisu_state(sisu_state: &str) {
 use crate::api::get_session_id::get_session_id;
 async fn save_console_id(console_id: &str) {
     get_session_id(Some(console_id.to_string())).await.unwrap();
+}
+use crate::media::volume::set_volume;
+async fn save_volume(volume: &str) {
+    set_volume(volume.parse::<u8>().unwrap()).await;
+}
+use crate::web_rtc::code_rate::set_video_code_rate;
+async fn save_video_code_rate(video_code_rate: &str) {
+    set_video_code_rate(video_code_rate.parse::<u32>().unwrap()).await;
+}
+use crate::web_rtc::code_rate::set_audio_code_rate;
+async fn save_audio_code_rate(audio_code_rate: &str) {
+    set_audio_code_rate(audio_code_rate.parse::<u32>().unwrap()).await;
+}
+use crate::media::media_ctrl::set_video_available;
+async fn save_video_available(video_available: &str) {
+    set_video_available(video_available.parse::<bool>().unwrap()).await;
+}
+use crate::media::media_ctrl::set_audio_available;
+async fn save_audio_available(audio_available: &str) {
+    set_audio_available(audio_available.parse::<bool>().unwrap()).await;
+}
+async fn save_turn_server(turn_server: &str) {
+    TurnServerConfig::set_server(turn_server).await;
+}
+async fn save_turn_username(turn_username: &str) {
+    TurnServerConfig::set_username(turn_username).await;
+}
+async fn save_turn_password(turn_password: &str) {
+    TurnServerConfig::set_password(turn_password).await;
 }

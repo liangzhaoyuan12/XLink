@@ -28,7 +28,7 @@ pub async fn set_audio_available(available: bool) {
 
 }
 
-async fn get_video_available() -> bool {
+pub async fn get_video_available() -> bool {
     if let Ok(value) = db_select("video_available").await {
         let available = value.value.parse::<bool>().unwrap();
         return available;
@@ -37,7 +37,7 @@ async fn get_video_available() -> bool {
     }
 }
 
-async fn get_audio_available() -> bool {
+pub async fn get_audio_available() -> bool {
     if let Ok(value) = db_select("audio_available").await {
         let available = value.value.parse::<bool>().unwrap();
         return available;

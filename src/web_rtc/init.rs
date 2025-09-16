@@ -13,11 +13,13 @@ use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
 use anyhow::{anyhow, Result};
 use webrtc::peer_connection::sdp::sdp_type::RTCSdpType;
 use webrtc::ice_transport::ice_candidate::RTCIceCandidate;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc};
+use tokio::sync::Mutex;
 use crate::api::send_ice::send_ice;
 use crate::api::get_session_status::get_session_status;
 use crate::api::get_ice::get_ice;
 use super::*;
+use super::turn::TurnServerConfig;
 use crate::media::media_ctrl;
 use super::channel::{message_channel::message_channel_init, control_channel::control_channel_init, input_channel::input_channel_init, chat_channel};
 
@@ -26,7 +28,8 @@ pub async fn init() -> Result<()> {
     get_session_status().await.unwrap();
 
     // 设置stun和turn服务器(turn服务器暂未实现)
-    let ice_servers = vec![
+    let mut ice_servers = Vec::<RTCIceServer>::new();
+    ice_servers = [
         RTCIceServer {
             urls: vec!["stun:stun.l.google.com:19302".to_string()],
             ..Default::default()
@@ -59,7 +62,18 @@ pub async fn init() -> Result<()> {
             urls: vec!["stun.nextcloud.com:3478".to_string()],
             ..Default::default()
         }
-    ];
+    ].to_vec();
+    // 若有turn服务器配置，则添加turn服务器
+    if let Some(turn_server) = TurnServerConfig::get().await {
+        ice_servers.push(
+            RTCIceServer {
+                urls: vec![turn_server.server],
+                username: turn_server.username,
+                credential: turn_server.password,
+            }
+        );
+    }
+
 
     // 设置默认的支持的解码器
     let mut media_engine = MediaEngine::default();
@@ -111,7 +125,7 @@ pub async fn init() -> Result<()> {
     let mut sdp_str = sdp_offer.sdp;
 
     if !sdp_str.contains("b=AS:") {
-        // 插入视频码率限制（默认10MHz）
+        // 插入视频码率限制（默认20Mbps）
         if let Some(pos) = sdp_str.find("m=video") {
             let insert_pos = pos;
             let code = format!("b=AS:{}\r\n",code_rate::get_video_code_rate().await);
@@ -182,18 +196,20 @@ pub async fn init() -> Result<()> {
     // 查看本地可用的IP和端口
     let ice_candidates = Arc::new(Mutex::new(Vec::<RTCIceCandidate>::new()));
     let candidates_clone = Arc::clone(&ice_candidates);
-    peer_connection.on_ice_candidate(Box::new(move |candidate| {
-        if let Some(c) = candidate {
-            println!("ICE 候选发现: {:?}", c);
-            let mut cache = candidates_clone.lock().unwrap();
-            cache.push(c.clone());
-        }
-        Box::pin(async {})
+    peer_connection.on_ice_candidate(Box::new(move |candidate: Option<RTCIceCandidate>| {
+        let candidates_clone = candidates_clone.clone();
+        Box::pin(async move{
+            if let Some(c) = candidate {
+                println!("ICE 候选发现: {:?}", c);
+                let mut cache = candidates_clone.lock().await;
+                cache.push(c.clone());
+            }
+        })
     }));
 
     // 发送ice_candidate
     // 发送本地可用的IP和端口
-    send_ice(ice_candidates.lock().unwrap().clone()).await.unwrap();
+    send_ice(ice_candidates.lock().await.clone()).await.unwrap();
 
     // 设置远程ICECandidates
     get_ice(&peer_connection).await.unwrap();
