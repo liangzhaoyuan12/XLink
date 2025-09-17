@@ -30,22 +30,10 @@ struct QueryParams {
 // response 结构体
 #[derive(Deserialize, Debug)]
 struct Response {
-    data: Data,
-    headers: Headers,
-}
-
-#[derive(Deserialize, Debug)]
-struct Data {
     MsaOauthRedirect: String,
     // 你可以加上 MsaRequestParameters 如果需要
 }
 
-#[derive(Deserialize, Debug)]
-struct Headers {
-    #[serde(rename = "x-sessionid")]
-    x_sessionid: String,
-    // 其他字段可以省略
-}
 
 
 use reqwest::Client;
@@ -87,11 +75,11 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
     match response_code {
         200 => {
             let sisu_response:Response = serde_json::from_str(&response_text)?;
-            sisu_redirect__url = sisu_response.data.MsaOauthRedirect;
-            let sisu_x_sessionid = sisu_response.headers.x_sessionid;
+            sisu_redirect__url = sisu_response.MsaOauthRedirect;
+            // let sisu_x_sessionid = sisu_response.headers.x_sessionid;
             println!("sisu_redirect_url: {}", sisu_redirect__url);
             db_insert("sisu_redirect_uri", &sisu_redirect__url).await.unwrap();
-            db_insert("sisu_x_sessionid", &sisu_x_sessionid).await.unwrap();
+            // db_insert("sisu_x_sessionid", &sisu_x_sessionid).await.unwrap();
         },
         _ => {
             return Err(format!("sisu 请求失败，状态码: {}", response_code).into());

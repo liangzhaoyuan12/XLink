@@ -59,15 +59,19 @@
       const input = document.getElementById("manualUrl").value.trim();
       try {
         const url = new URL(input.replace(/^ms-xal-[^:]+/, 'https')); // 替换协议以便解析
-        const code = url.searchParams.get("code");
-        const state = url.searchParams.get("state");
-
+        let code = url.searchParams.get("code");
+        let state = url.searchParams.get("state");
+    
         if (!code || !state) throw new Error("缺少参数");
-
+    
+        // 处理转义字符
+        code = decodeURIComponent(code);
+        state = decodeURIComponent(state);
+    
         socket.send(JSON.stringify({ key: "code", value: code }));
         socket.send(JSON.stringify({ key: "state", value: state }));
         console.log("手动解析成功，已发送 code 和 state");
-
+    
         // ✅ 跳转到根目录
         window.location.href = "/";
       } catch (err) {
