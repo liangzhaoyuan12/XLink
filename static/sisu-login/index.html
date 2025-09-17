@@ -16,40 +16,63 @@
   <button id="confirmBtn">确定</button>
 
   <script>
-    const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-    const host = window.location.host;
-    const socket = new WebSocket(`${protocol}://${host}/ws`);
-
-    socket.onopen = () => {
-      console.log("WebSocket 已连接");
-    };
-
+    let socket = null;
     let loginWindow = null;
+
+    // 创建WebSocket连接的函数
+    function connectWebSocket() {
+      const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+      const host = window.location.host;
+      socket = new WebSocket(`${protocol}://${host}/ws`);
+
+      socket.onopen = () => {
+        console.log("WebSocket 已连接");
+      };
+
+      socket.onmessage = (event) => {
+        const config = JSON.parse(event.data);
+        if (config.key === "sisu_login_url" && loginWindow) {
+          loginWindow.location.href = config.value;
+        }
+      };
+
+      socket.onerror = (error) => {
+        console.error("WebSocket 错误:", error);
+      };
+
+      // 在现有的socket.onclose函数中添加重连逻辑
+      socket.onclose = () => {
+          console.log("WebSocket 连接已关闭");
+          // 添加自动重连机制
+          setTimeout(() => {
+              console.log("尝试重新连接...");
+              connectWebSocket();
+          }, 1000);
+      };
+    }
+
+    // 初始连接
+    connectWebSocket();
 
     // 先进入等待页面，等待后端返回登录地址
     document.getElementById("loginBtn").onclick = () => {
       loginWindow = window.open("/loading", "MicrosoftLogin");
-      socket.send(JSON.stringify({ key: "commands", value: "get_sisu_login_url" }));
-    };
-
-    socket.onmessage = (event) => {
-      const config = JSON.parse(event.data);
-      if (config.key === "sisu_login_url" && loginWindow) {
-        loginWindow.location.href = config.value;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ key: "commands", value: "get_sisu_login_url" }));
       }
-    };
-
-    socket.onerror = (error) => {
-      console.error("WebSocket 错误:", error);
     };
 
     window.addEventListener("message", (event) => {
       if (typeof event.data === "object" && event.data.code) {
-        socket.send(JSON.stringify({ key: "sisu_code", value: event.data.code }));
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({ key: "sisu_code", value: event.data.code }));
+        }
         console.log("已发送 code 到后端:", event.data.code);
       }
       if (typeof event.data === "object" && event.data.state) {
-        socket.send(JSON.stringify({ key: "sisu_state", value: event.data.state }));
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({ key: "sisu_state", value: event.data.state }));
+        }
         console.log("已发送 state 到后端:", event.data.state);
       }
     });
@@ -68,8 +91,10 @@
         code = decodeURIComponent(code);
         state = decodeURIComponent(state);
     
-        socket.send(JSON.stringify({ key: "code", value: code }));
-        socket.send(JSON.stringify({ key: "state", value: state }));
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({ key: "code", value: code }));
+          socket.send(JSON.stringify({ key: "state", value: state }));
+        }
         console.log("手动解析成功，已发送 code 和 state");
     
         // ✅ 跳转到根目录
@@ -79,6 +104,24 @@
         console.error("解析失败:", err);
       }
     };
+
+    // 页面可见性改变时重新连接WebSocket
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        if (!socket || socket.readyState !== WebSocket.OPEN) {
+          console.log("页面可见，重新连接WebSocket");
+          connectWebSocket();
+        }
+      }
+    });
+
+    // 窗口获得焦点时重新连接WebSocket
+    window.addEventListener("focus", () => {
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        console.log("窗口获得焦点，重新连接WebSocket");
+        connectWebSocket();
+      }
+    });
   </script>
 </body>
 </html>

@@ -176,9 +176,51 @@
 
     <script>
         // WebSocket连接
-        const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-        const host = window.location.host;
-        const socket = new WebSocket(`${protocol}://${host}/ws`);
+        let socket;
+        
+        function connectWebSocket() {
+            const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+            const host = window.location.host;
+            socket = new WebSocket(`${protocol}://${host}/ws`);
+            
+            // WebSocket连接成功
+            socket.onopen = function(event) {
+                console.log('WebSocket连接已建立');
+            };
+            
+            // 监听WebSocket消息
+            socket.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                
+                if (data.key === 'console_list') {
+                    // 隐藏加载状态
+                    loadingElement.classList.add('hidden');
+                    consoleContainer.classList.remove('hidden');
+                    
+                    // 解析嵌套的JSON字符串
+                    const consoleData = JSON.parse(data.value);
+                    
+                    // 显示主机列表
+                    displayConsoleList(consoleData.console);
+                }
+            };
+            
+            // WebSocket连接错误
+            socket.onerror = function(error) {
+                console.error('WebSocket错误:', error);
+            };
+            
+            // WebSocket连接关闭
+            socket.onclose = function(event) {
+                console.log('WebSocket连接已关闭，将在1秒后尝试重连...');
+                setTimeout(function() {
+                    connectWebSocket();
+                }, 1000);
+            };
+        }
+        
+        // 初始化WebSocket连接
+        connectWebSocket();
         
         // DOM元素
         const refreshBtn = document.getElementById('refreshBtn');
@@ -190,38 +232,6 @@
         // 当前视图模式
         let currentView = 'grid'; // 'list' 或 'grid'
         
-        // WebSocket连接成功
-        socket.onopen = function(event) {
-            console.log('WebSocket连接已建立');
-        };
-        
-        // 监听WebSocket消息
-        socket.onmessage = function(event) {
-            const data = JSON.parse(event.data);
-            
-            if (data.key === 'console_list') {
-                // 隐藏加载状态
-                loadingElement.classList.add('hidden');
-                consoleContainer.classList.remove('hidden');
-                
-                // 解析嵌套的JSON字符串
-                const consoleData = JSON.parse(data.value);
-                
-                // 显示主机列表
-                displayConsoleList(consoleData.console);
-            }
-        };
-        
-        // WebSocket连接错误
-        socket.onerror = function(error) {
-            console.error('WebSocket错误:', error);
-        };
-        
-        // WebSocket连接关闭
-        socket.onclose = function(event) {
-            console.log('WebSocket连接已关闭');
-        };
-        
         // 刷新主机列表
         refreshBtn.addEventListener('click', function() {
             // 显示加载状态
@@ -229,11 +239,15 @@
             loadingElement.classList.remove('hidden');
             
             // 发送获取主机列表的命令
-            const command = {
-                "key": "commands",
-                "value": "get_console"
-            };
-            socket.send(JSON.stringify(command));
+            if (socket.readyState === WebSocket.OPEN) {
+                const command = {
+                    "key": "commands",
+                    "value": "get_console"
+                };
+                socket.send(JSON.stringify(command));
+            } else {
+                console.error('WebSocket连接未打开，无法发送消息');
+            }
         });
         
         // 切换到列表视图
@@ -314,15 +328,19 @@
         
         // 发送选择主机命令
         function sendStreamCommand(consoleId) {
-            const command = {
-                "key": "console_id",
-                "value": consoleId
-            };
-            socket.send(JSON.stringify(command));
-            console.log('已发送选择主机命令:', command);
-            
-            // 发送命令后重定向到根目录
-            window.location.href = '/';
+            if (socket.readyState === WebSocket.OPEN) {
+                const command = {
+                    "key": "console_id",
+                    "value": consoleId
+                };
+                socket.send(JSON.stringify(command));
+                console.log('已发送选择主机命令:', command);
+                
+                // 发送命令后重定向到根目录
+                window.location.href = '/';
+            } else {
+                console.error('WebSocket连接未打开，无法发送消息');
+            }
         }
         
         // 页面加载完成后自动获取主机列表
@@ -332,11 +350,15 @@
             loadingElement.classList.remove('hidden');
             
             // 发送获取主机列表的命令
-            const command = {
-                "key": "commands",
-                "value": "get_console"
-            };
-            socket.send(JSON.stringify(command));
+            if (socket.readyState === WebSocket.OPEN) {
+                const command = {
+                    "key": "commands",
+                    "value": "get_console"
+                };
+                socket.send(JSON.stringify(command));
+            } else {
+                console.error('WebSocket连接未打开，无法发送消息');
+            }
         });
     </script>
 </body>
