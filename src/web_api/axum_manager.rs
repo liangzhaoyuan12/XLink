@@ -1,4 +1,4 @@
-use axum::{extract::Request, routing::get, serve, Router, ServiceExt};
+use axum::{extract::Request, routing::{get, post}, serve, Router, ServiceExt};
 use std::path::PathBuf;
 use tower_http::services::{ServeDir, ServeFile};
 use crate::get_path::get_path;
@@ -8,6 +8,7 @@ use tokio::sync::broadcast;
 use super::*;
 use crate::web_api::web_socket::ws_handler;
 use axum::routing::any;
+use super::sisu_login_url::{get_sisu_login_url, set_sisu_code_and_state};
 
 pub async fn axum_init() {
     // 初始化日志
@@ -34,6 +35,8 @@ pub async fn axum_init() {
     
     let app = Router::new()
         .route("/ws", get(ws_handler))
+        .route("/get_sisu_login_url", get(get_sisu_login_url))
+        .route("/set_sisu_code_and_state", post(set_sisu_code_and_state))
         .fallback_service(static_service)
         .layer(
             TraceLayer::new_for_http()

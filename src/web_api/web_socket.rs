@@ -163,10 +163,6 @@ async fn handle_config(config: Config, who: SocketAddr) {
         "commands" => {
 
             match config.value.as_str() {
-                "get_sisu_login_url" => {
-                    get_sisu_login_url().await;
-                }
-
                 "get_console" => {
                     get_console_ws().await;
                 }
@@ -209,12 +205,6 @@ async fn handle_config(config: Config, who: SocketAddr) {
         // 处理非commands指令
         _ => {
             match config.key.as_str() {
-                "sisu_code" => {
-                    save_sisu_code(&config.value).await;
-                }
-                "sisu_state" => {
-                    save_sisu_state(&config.value).await;
-                }
                 "console_id" => {
                     save_console_id(&config.value).await;
                 }
@@ -250,16 +240,6 @@ async fn handle_config(config: Config, who: SocketAddr) {
 
 
 // -------------------- 存放commands指令响应函数 --------------------
-use crate::api;
-async fn get_sisu_login_url() {
-    let redirect_url = api::get_sisu::get_sisu_redirect_url().await.unwrap();
-    send_config(Config 
-        { 
-            key: "sisu_login_url".to_string(), 
-            value: redirect_url 
-        }).await;
-}
-
 // 返回主机列表的json示例
 // value里面是字符串, 为了方便直观的查看, 这里的value显示的不是字符串
 // 但是在实际的程序中, value应该是一个字符串
@@ -398,14 +378,6 @@ async fn _db_delete_all() {
     db_delete_all().await.unwrap();
 }
 // -------------------- 存放非commands指令响应函数 --------------------
-use crate::db;
-
-async fn save_sisu_code(sisu_code: &str) {
-    db::db_insert::db_insert("sisu_code", sisu_code).await.unwrap();
-}
-async fn save_sisu_state(sisu_state: &str) {
-    db::db_insert::db_insert("sisu_state", sisu_state).await.unwrap();
-}
 use crate::api::get_session_id::get_session_id;
 async fn save_console_id(console_id: &str) {
     get_session_id(Some(console_id.to_string())).await.unwrap();
