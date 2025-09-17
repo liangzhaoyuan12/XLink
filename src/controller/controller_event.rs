@@ -13,6 +13,7 @@ use std::time::{Instant};
 use tokio::time::sleep;
 use tokio::time::Duration;
 use crate::web_rtc::close::close;
+use crate::api::get_session_id::get_session_id_status;
 
 // 必须持有手柄对象才可以获取事件
 static mut CONTROLLER_MAP: Lazy<HashMap<u32, GameController>> = Lazy::new(|| HashMap::new());
@@ -39,9 +40,15 @@ pub fn handle_controller_event() {
     GLOBAL_RUNTIME.spawn(async move{
         loop {
             sleep(Duration::from_secs(1)).await;
-            if last_event_time.elapsed() > Duration::from_secs(20*60) {
-                println!("手柄长时间(20分钟)无事件, 结束串流");
-                close().await;
+            // 只有在session处于激活状态时, 才会处理计数器
+            if(get_session_id_status()) {
+                if last_event_time.elapsed() > Duration::from_secs(20*60) {
+                    println!("手柄长时间(20分钟)无事件, 结束串流");
+                    close().await;
+                }
+            } else {
+                // 如果session处于非激活状态, 则重置时间
+                last_event_time = Instant::now();
             }
         }
     });
