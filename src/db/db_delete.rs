@@ -12,3 +12,10 @@ pub async fn db_delete(key: &str) -> Result<()> {
         .await?;
     return Ok(());
 }
+pub async fn db_delete_all() -> Result<()>{
+    let db_pool = db_init().await;
+    sqlx::query("TRUNCATE table config")
+        .execute(&*db_pool)
+        .await?;
+    return Ok(());
+}

@@ -194,6 +194,9 @@ async fn handle_config(config: Config, who: SocketAddr) {
                 "close" => {
                     _close().await;
                 }
+                "db_delete_all" => {
+                    _db_delete_all().await;
+                }
 
                 // 处理commands未匹配指令
                 _ => {
@@ -389,6 +392,10 @@ async fn _stream_start() {
 use crate::web_rtc::close::close;
 async fn _close() {
     close().await;
+}
+use crate::db::db_delete::db_delete_all;
+async fn _db_delete_all() {
+    db_delete_all().await.unwrap();
 }
 // -------------------- 存放非commands指令响应函数 --------------------
 use crate::db;
