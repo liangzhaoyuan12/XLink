@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>串流设置</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .setting-group {
+            margin-bottom: 25px;
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 5px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+        input[type="range"] {
+            width: 100%;
+        }
+        input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+        }
+        .checkbox-container input {
+            margin-right: 10px;
+        }
+        .buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+        }
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .save-btn {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .return-btn {
+            background-color: #008CBA;
+            color: white;
+        }
+        .value-display {
+            margin-top: 5px;
+            font-size: 14px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>串流设置</h1>
+        
+        <div class="setting-group">
+            <label for="volume">音量</label>
+            <input type="range" id="volume" min="0" max="100" value="50">
+            <div class="value-display">当前值: <span id="volume-value">50</span></div>
+        </div>
+        
+        <div class="setting-group">
+            <label for="video-code-rate">视频码率 (kbps)</label>
+            <input type="number" id="video-code-rate" min="0">
+        </div>
+        
+        <div class="setting-group">
+            <label for="audio-code-rate">音频码率 (kbps)</label>
+            <input type="number" id="audio-code-rate" min="0">
+        </div>
+        
+        <div class="setting-group">
+            <div class="checkbox-container">
+                <input type="checkbox" id="audio-available">
+                <label for="audio-available">音频可用性</label>
+            </div>
+        </div>
+        
+        <div class="setting-group">
+            <div class="checkbox-container">
+                <input type="checkbox" id="video-available">
+                <label for="video-available">视频可用性</label>
+            </div>
+        </div>
+        
+        <div class="setting-group">
+            <h3>TURN服务器设置</h3>
+            <label for="turn-server">服务器地址</label>
+            <input type="text" id="turn-server" placeholder="例如: turn:turn.xlink.cn:3478">
+            
+            <label for="turn-username">用户名</label>
+            <input type="text" id="turn-username" placeholder="用户名">
+            
+            <label for="turn-password">密码</label>
+            <input type="password" id="turn-password" placeholder="密码">
+        </div>
+        
+        <div class="buttons">
+            <button class="return-btn" id="return-btn">返回</button>
+            <button class="save-btn" id="save-btn">保存</button>
+        </div>
+    </div>
+
+    <script>
+        // WebSocket连接
+        const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+        const host = window.location.host;
+        const socket = new WebSocket(`${protocol}://${host}/ws`);
+        
+        // 存储原始设置值，用于检测变更
+        let originalSettings = {};
+        
+        // 页面加载完成后获取当前设置
+        window.addEventListener('DOMContentLoaded', function() {
+            // 初始化音量滑块显示
+            const volumeSlider = document.getElementById('volume');
+            const volumeValue = document.getElementById('volume-value');
+            volumeSlider.addEventListener('input', function() {
+                volumeValue.textContent = this.value;
+            });
+            
+            // 获取当前设置
+            getCurrentSettings();
+        });
+        
+        // 处理页面关闭/刷新/前进/后退时的提示
+        window.addEventListener('beforeunload', function(e) {
+            if (hasChanges()) {
+                e.preventDefault();
+                e.returnValue = '';
+                return '您有未保存的设置，确定要离开吗？';
+            }
+        });
+        
+        // 返回按钮事件
+        document.getElementById('return-btn').addEventListener('click', function() {
+            if (hasChanges()) {
+                if (confirm('您有未保存的设置，是否保存？')) {
+                    saveSettings();
+                }
+            }
+            window.location.href = '/';
+        });
+        
+        // 保存按钮事件
+        document.getElementById('save-btn').addEventListener('click', function() {
+            saveSettings();
+        });
+        
+        // 获取当前设置
+        function getCurrentSettings() {
+            if (socket.readyState === WebSocket.OPEN) {
+                // 获取音量
+                socket.send(JSON.stringify({
+                    "key": "commands",
+                    "value": "get_volume"
+                }));
+                
+                // 获取视频码率
+                socket.send(JSON.stringify({
+                    "key": "commands",
+                    "value": "get_video_code_rate"
+                }));
+                
+                // 获取音频码率
+                socket.send(JSON.stringify({
+                    "key": "commands",
+                    "value": "get_audio_code_rate"
+                }));
+                
+                // 获取音频可用性
+                socket.send(JSON.stringify({
+                    "key": "commands",
+                    "value": "get_audio_available"
+                }));
+                
+                // 获取视频可用性
+                socket.send(JSON.stringify({
+                    "key": "commands",
+                    "value": "get_video_available"
+                }));
+                
+                // 获取TURN服务器设置
+                socket.send(JSON.stringify({
+                    "key": "commands",
+                    "value": "get_turn"
+                }));
+            } else {
+                console.error('WebSocket连接未打开');
+            }
+        }
+        
+        // 检查是否有设置变更
+        function hasChanges() {
+            // 检查音量
+            if (document.getElementById('volume').value != originalSettings.volume) {
+                return true;
+            }
+            
+            // 检查视频码率
+            if (document.getElementById('video-code-rate').value != originalSettings.videoCodeRate) {
+                return true;
+            }
+            
+            // 检查音频码率
+            if (document.getElementById('audio-code-rate').value != originalSettings.audioCodeRate) {
+                return true;
+            }
+            
+            // 检查音频可用性
+            if (document.getElementById('audio-available').checked != (originalSettings.audioAvailable === 'true')) {
+                return true;
+            }
+            
+            // 检查视频可用性
+            if (document.getElementById('video-available').checked != (originalSettings.videoAvailable === 'true')) {
+                return true;
+            }
+            
+            // 检查TURN服务器设置
+            const turnServer = document.getElementById('turn-server').value;
+            const turnUsername = document.getElementById('turn-username').value;
+            const turnPassword = document.getElementById('turn-password').value;
+            
+            if (turnServer != originalSettings.turnServer ||
+                turnUsername != originalSettings.turnUsername ||
+                turnPassword != originalSettings.turnPassword) {
+                return true;
+            }
+            
+            return false;
+        }
+        
+        // 保存设置
+        function saveSettings() {
+            if (socket.readyState === WebSocket.OPEN) {
+                // 保存音量
+                const volume = document.getElementById('volume').value;
+                if (volume != originalSettings.volume) {
+                    socket.send(JSON.stringify({
+                        "key": "volume",
+                        "value": volume
+                    }));
+                }
+                
+                // 保存视频码率
+                const videoCodeRate = document.getElementById('video-code-rate').value;
+                if (videoCodeRate != originalSettings.videoCodeRate) {
+                    socket.send(JSON.stringify({
+                        "key": "video_code_rate",
+                        "value": videoCodeRate
+                    }));
+                }
+                
+                // 保存音频码率
+                const audioCodeRate = document.getElementById('audio-code-rate').value;
+                if (audioCodeRate != originalSettings.audioCodeRate) {
+                    socket.send(JSON.stringify({
+                        "key": "audio_code_rate",
+                        "value": audioCodeRate
+                    }));
+                }
+                
+                // 保存音频可用性
+                const audioAvailable = document.getElementById('audio-available').checked;
+                if (audioAvailable != (originalSettings.audioAvailable === 'true')) {
+                    socket.send(JSON.stringify({
+                        "key": "audio_available",
+                        "value": audioAvailable.toString()
+                    }));
+                }
+                
+                // 保存视频可用性
+                const videoAvailable = document.getElementById('video-available').checked;
+                if (videoAvailable != (originalSettings.videoAvailable === 'true')) {
+                    socket.send(JSON.stringify({
+                        "key": "video_available",
+                        "value": videoAvailable.toString()
+                    }));
+                }
+                
+                // 保存TURN服务器设置
+                const turnServer = document.getElementById('turn-server').value;
+                const turnUsername = document.getElementById('turn-username').value;
+                const turnPassword = document.getElementById('turn-password').value;
+                
+                // 检查TURN服务器设置是否完整
+                if (turnServer && turnUsername && turnPassword) {
+                    // 检查服务器地址格式
+                    if (turnServer.startsWith('turn:') || turnServer.startsWith('turns:')) {
+                        const turnData = {
+                            server: turnServer,
+                            username: turnUsername,
+                            password: turnPassword
+                        };
+                        
+                        const turnDataStr = JSON.stringify(turnData);
+                        
+                        if (turnServer != originalSettings.turnServer ||
+                            turnUsername != originalSettings.turnUsername ||
+                            turnPassword != originalSettings.turnPassword) {
+                            socket.send(JSON.stringify({
+                                "key": "turn_server",
+                                "value": turnDataStr
+                            }));
+                        }
+                    } else {
+                        alert('TURN服务器地址格式不正确，请以turn:或turns:开头');
+                        return;
+                    }
+                } else if (turnServer || turnUsername || turnPassword) {
+                    alert('TURN服务器设置不完整，请填写服务器地址、用户名和密码');
+                    return;
+                }
+                
+                alert('设置已保存');
+            } else {
+                console.error('WebSocket连接未打开');
+            }
+        }
+        
+        // 处理WebSocket消息
+        socket.onmessage = function(event) {
+            try {
+                const data = JSON.parse(event.data);
+                
+                switch (data.key) {
+                    case 'volume':
+                        document.getElementById('volume').value = data.value;
+                        document.getElementById('volume-value').textContent = data.value;
+                        originalSettings.volume = data.value;
+                        break;
+                    
+                    case 'video_code_rate':
+                        document.getElementById('video-code-rate').value = data.value;
+                        originalSettings.videoCodeRate = data.value;
+                        break;
+                    
+                    case 'audio_code_rate':
+                        document.getElementById('audio-code-rate').value = data.value;
+                        originalSettings.audioCodeRate = data.value;
+                        break;
+                    
+                    case 'audio_available':
+                        document.getElementById('audio-available').checked = data.value === 'true';
+                        originalSettings.audioAvailable = data.value;
+                        break;
+                    
+                    case 'video_available':
+                        document.getElementById('video-available').checked = data.value === 'true';
+                        originalSettings.videoAvailable = data.value;
+                        break;
+                    
+                    case 'turn_server':
+                        // 注意：这里的value是JSON字符串
+                        if (data.value !== 'null') {
+                            try {
+                                // 解析JSON字符串
+                                const turnData = JSON.parse(data.value);
+                                document.getElementById('turn-server').value = turnData.server || '';
+                                document.getElementById('turn-username').value = turnData.username || '';
+                                document.getElementById('turn-password').value = turnData.password || '';
+                                
+                                originalSettings.turnServer = turnData.server || '';
+                                originalSettings.turnUsername = turnData.username || '';
+                                originalSettings.turnPassword = turnData.password || '';
+                            } catch (e) {
+                                console.error('解析TURN服务器数据失败:', e);
+                                // 如果解析失败，可能是后端直接返回了JSON对象而不是字符串
+                                // 这种情况下我们尝试直接使用data.value
+                                if (typeof data.value === 'object' && data.value.server) {
+                                    document.getElementById('turn-server').value = data.value.server || '';
+                                    document.getElementById('turn-username').value = data.value.username || '';
+                                    document.getElementById('turn-password').value = data.value.password || '';
+                                    
+                                    originalSettings.turnServer = data.value.server || '';
+                                    originalSettings.turnUsername = data.value.username || '';
+                                    originalSettings.turnPassword = data.value.password || '';
+                                }
+                            }
+                        } else {
+                            originalSettings.turnServer = '';
+                            originalSettings.turnUsername = '';
+                            originalSettings.turnPassword = '';
+                        }
+                        break;
+                    
+                    default:
+                        console.log('未知的设置项:', data);
+                }
+            } catch (e) {
+                console.error('解析WebSocket消息失败:', e);
+            }
+        };
+        
+        // WebSocket连接打开事件
+        socket.onopen = function(event) {
+            console.log('WebSocket连接已建立');
+        };
+        
+        // WebSocket连接关闭事件
+        socket.onclose = function(event) {
+            console.log('WebSocket连接已关闭');
+        };
+        
+        // WebSocket错误事件
+        socket.onerror = function(error) {
+            console.error('WebSocket错误:', error);
+        };
+    </script>
+</body>
+</html>
