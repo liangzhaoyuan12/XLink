@@ -233,12 +233,6 @@ async fn handle_config(config: Config, who: SocketAddr) {
                 "turn_server" => {
                     save_turn_server(&config.value).await;
                 }
-                "turn_username" => {
-                    save_turn_username(&config.value).await;
-                }
-                "turn_password" => {
-                    save_turn_password(&config.value).await;
-                }
 
                 // 处理未匹配指令
                 _ => {
@@ -250,6 +244,7 @@ async fn handle_config(config: Config, who: SocketAddr) {
     // 暂时将所有发送的所有数据进行原地返回
     send_config(config).await;
 }
+
 
 // -------------------- 存放commands指令响应函数 --------------------
 use crate::api;
@@ -352,14 +347,39 @@ async fn _get_audio_available() {
         value: audio_available.to_string()
     }).await;
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+struct turn_server {
+    server: String,
+    username: String,
+    password: String,
+}
+/**
+ * 通信格式:
+ * 发送和接收都是这个格式
+ * {
+ *   "key": "turn_server",
+ *   "value": "{\"server\":\"turn:turn.xlink.cn:3478\",\"username\":\"xlink\",\"password\":\"xlink\"}"
+ * }
+ */
 use crate::web_rtc::turn::TurnServerConfig;
 async fn _get_turn() {
     if let Some(turn) = TurnServerConfig::get().await {
-        send_config(Config { key: "turn_server".to_string(), value: turn.server }).await;
-        send_config(Config { key: "turn_username".to_string(), value: turn.username }).await;
-        send_config(Config { key: "turn_password".to_string(), value: turn.password }).await;
+        let _turn_server = turn_server {
+            server: turn.server,
+            username: turn.username,
+            password: turn.password,
+        };
+        let turn_server_str = serde_json::to_string(&_turn_server).unwrap();
+        send_config(Config {
+            key: "turn_server".to_string(),
+            value: turn_server_str,
+        }).await;
     } else {
-        send_config(Config { key: "turn".to_string(), value: "none".to_string() }).await;
+        send_config(Config {
+            key: "turn_server".to_string(),
+            value: "null".to_string(),
+        }).await;
     }
 }
 use crate::web_rtc::init::init;
@@ -403,12 +423,15 @@ use crate::media::media_ctrl::set_audio_available;
 async fn save_audio_available(audio_available: &str) {
     set_audio_available(audio_available.parse::<bool>().unwrap()).await;
 }
+/**
+ * 通信格式:
+ * 发送和接收都是这个格式
+ * {
+ *   "key": "turn_server",
+ *   "value": "{\"server\":\"turn:turn.xlink.cn:3478\",\"username\":\"xlink\",\"password\":\"xlink\"}"
+ * }
+ */
 async fn save_turn_server(turn_server: &str) {
-    TurnServerConfig::set_server(turn_server).await;
-}
-async fn save_turn_username(turn_username: &str) {
-    TurnServerConfig::set_username(turn_username).await;
-}
-async fn save_turn_password(turn_password: &str) {
-    TurnServerConfig::set_password(turn_password).await;
+    let turn_server: turn_server = serde_json::from_str(turn_server).unwrap();
+    TurnServerConfig::set(&turn_server.server, &turn_server.username, &turn_server.password).await;
 }

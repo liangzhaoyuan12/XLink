@@ -13,6 +13,7 @@ use crate::db::{db_delete::db_delete, db_insert::db_insert, db_select::db_select
 use crate::web_api::axum_manager::axum_init;
 use api::get_jwt::jwt_instance;
 use runtime::GLOBAL_RUNTIME;
+use crate::controller::controller_event;
 
 mod api;
 mod db;
@@ -61,8 +62,5 @@ fn main() {
         axum_init().await;
         println!("Axum 服务已启动");
     });
-    println!("跳出循环");
-    loop {
-        
-    }
+    controller_event::handle_controller_event();
 }

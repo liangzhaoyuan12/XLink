@@ -27,13 +27,4 @@ impl TurnServerConfig {
         db_insert("turn_username", username).await.unwrap();
         db_insert("turn_password", password).await.unwrap();
     }
-    pub async fn set_server(server: &str) {
-        db_insert("turn_server", server).await.unwrap();
-    }
-    pub async fn set_username(username: &str) {
-        db_insert("turn_username", username).await.unwrap();
-    }
-    pub async fn set_password(password: &str) {
-        db_insert("turn_password", password).await.unwrap();
-    }
 }
