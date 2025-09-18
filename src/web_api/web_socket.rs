@@ -184,12 +184,13 @@ async fn handle_config(config: Config, who: SocketAddr) {
                 "get_turn" => {
                     _get_turn().await;
                 }
-                "stream_start" => {
-                    _stream_start().await;
-                }
-                "close" => {
-                    _close().await;
-                }
+                // 改用http协议, 此处作废
+                // "stream_start" => {
+                //     _stream_start().await;
+                // }
+                // "close" => {
+                //     _close().await;
+                // }
                 "db_delete_all" => {
                     _db_delete_all().await;
                 }
@@ -365,14 +366,14 @@ async fn _get_turn() {
         }).await;
     }
 }
-use crate::web_rtc::init::init;
-async fn _stream_start() {
-    init().await.unwrap();
-}
-use crate::web_rtc::close::close;
-async fn _close() {
-    close().await;
-}
+// use crate::web_rtc::init::init;
+// async fn _stream_start() {
+//     init().await.unwrap();
+// }
+// use crate::web_rtc::close::close;
+// async fn _close() {
+//     close().await;
+// }
 use crate::db::db_delete::db_delete_all;
 async fn _db_delete_all() {
     db_delete_all().await.unwrap();

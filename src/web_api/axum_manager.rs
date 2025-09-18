@@ -9,6 +9,7 @@ use super::*;
 use crate::web_api::web_socket::ws_handler;
 use axum::routing::any;
 use super::sisu_login_url::{get_sisu_login_url, set_sisu_code_and_state};
+use super::stream_start_or_stop::{stream_start, stream_stop};
 
 pub async fn axum_init() {
     // 初始化日志
@@ -37,6 +38,8 @@ pub async fn axum_init() {
         .route("/ws", get(ws_handler))
         .route("/get_sisu_login_url", get(get_sisu_login_url))
         .route("/set_sisu_code_and_state", post(set_sisu_code_and_state))
+        .route("/stream_start", get(stream_start))
+        .route("/stream_stop", get(stream_stop))
         .fallback_service(static_service)
         .layer(
             TraceLayer::new_for_http()

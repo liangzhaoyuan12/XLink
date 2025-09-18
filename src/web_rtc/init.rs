@@ -244,5 +244,5 @@ pub async fn init() -> Result<()> {
     let mut global_peer_conn = PEER_CONNECTION.lock().await;
     *global_peer_conn = Some(peer_connection);
 
-    unimplemented!();
+    return Ok(());;
 }
