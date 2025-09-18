@@ -2,7 +2,7 @@ use anyhow::Result;
 
 use crate::db::db_init::db_init;
 
-use super::*;
+
 
 pub async fn db_insert(key: &str, value: &str) ->Result<()> {
     let db_pool = db_init().await;

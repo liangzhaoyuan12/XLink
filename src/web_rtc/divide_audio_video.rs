@@ -3,9 +3,10 @@
 use webrtc::peer_connection::RTCPeerConnection;
 use webrtc::rtp_transceiver::rtp_codec::RTPCodecType;
 use super::send_rtp_to_udp::send_rtp_to_udp;
-use super::*;
 use crate::media::sdp::generate_sdp;
 use anyhow::Result;
+use crate::web_rtc::audio_addr;
+use crate::web_rtc::video_addr;
 
 pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
 

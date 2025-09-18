@@ -1,7 +1,11 @@
 // 1.1 JWT
 // 生成JWT
-use super::*;
+use p256::ecdsa::SigningKey;
+use p256::ecdsa::VerifyingKey;
 use once_cell::sync::Lazy;
+use base64::engine::general_purpose::URL_SAFE;
+use base64::Engine;
+use rand::rngs::OsRng;
 
 #[derive(Debug)]
 pub struct jwt{

@@ -1,17 +1,7 @@
 #![allow(static_mut_refs)]
 
-
-use p256::ecdsa::SigningKey;
-use p256::elliptic_curve::sec1::ToEncodedPoint;
-use rand::rngs::OsRng;
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use tokio;
-use serde_json::json;
-
-use crate::api::get_jwt::jwt;
-use crate::db::{db_delete::db_delete, db_insert::db_insert, db_select::db_select};
+use crate::db::{db_insert::db_insert, db_select::db_select};
 use crate::web_api::axum_manager::axum_init;
-use api::get_jwt::jwt_instance;
 use runtime::GLOBAL_RUNTIME;
 use crate::controller::controller_event;
 

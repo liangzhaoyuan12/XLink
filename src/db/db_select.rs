@@ -1,8 +1,7 @@
 use sqlx::Row;
 use anyhow::{anyhow, Result};
 use crate::db::db_init::db_init;
-
-use super::*;
+use super::Config;
 
 pub async fn db_select(key: &str) -> Result<Config> {
     let db_pool = db_init().await;

@@ -3,8 +3,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{api::{get_code_challange::code_challenge, get_device_token::get_device_token, get_random_state::get_random_state, get_signature::get_signature}, db::db_insert::db_insert};
-use super::get_jwt::jwt;
-use super::get_jwt::jwt_instance;
 
 // body 结构体
 #[derive(Serialize, Deserialize, Debug)]

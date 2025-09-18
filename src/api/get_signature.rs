@@ -1,4 +1,4 @@
-use std::{io::Write, time::SystemTime};
+use std::{time::SystemTime};
 use ecdsa::Signature;
 use p256::ecdsa::signature::Signer;
 use p256::NistP256;

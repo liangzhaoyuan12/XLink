@@ -1,12 +1,10 @@
 // 1.3 device token
 // 1.8.2重新获取device token
 // 生成设备token
-use std::{collections::HashMap, rc, str::FromStr};
+use std::{str::FromStr};
 
 use anyhow::anyhow;
 use serde::{Serialize, Deserialize};
-use uuid::Uuid;
-use super::get_jwt::jwt;
 use super::get_jwt::jwt_instance;
 
 
@@ -78,12 +76,10 @@ struct response_token{
     Token:String
 }
 
-use serde_json::json;
-use tokio;
+
 use reqwest::Client;
 use crate::{api::{get_signature::get_signature, get_uuid::get_uuid}, db::{db_insert::db_insert, db_select::db_select}};
 use anyhow::Result;
-use super::*;
 use chrono::{DateTime, Utc};
 
 pub async fn get_device_token() -> Result<String> {

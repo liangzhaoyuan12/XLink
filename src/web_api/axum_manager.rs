@@ -1,15 +1,15 @@
-use axum::{extract::Request, routing::{get, post}, serve, Router, ServiceExt};
-use std::path::PathBuf;
+use axum::{ routing::{get, post},  Router};
 use tower_http::services::{ServeDir, ServeFile};
 use crate::get_path::get_path;
 use tokio::net::TcpListener;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use tokio::sync::broadcast;
-use super::*;
+use tower_http::trace::TraceLayer;
+use std::net::SocketAddr;
+use tower_http::trace::DefaultMakeSpan;
 use crate::web_api::web_socket::ws_handler;
-use axum::routing::any;
 use super::sisu_login_url::{get_sisu_login_url, set_sisu_code_and_state};
 use super::stream_start_or_stop::{stream_start, stream_stop};
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
 
 pub async fn axum_init() {
     // 初始化日志
