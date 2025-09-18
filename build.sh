@@ -5,13 +5,10 @@
 
 # 目标平台列表
 TARGETS=(
-    "aarch64-apple-darwin"
-    "aarch64-pc-windows-gnullvm"
     "i686-unknown-linux-gnu"
     "riscv64gc-unknown-linux-gnu"
-    "x86_64-apple-darwin"
-    "x86_64-pc-windows-gnu"
     "x86_64-unknown-linux-gnu"
+    "aarch64-unknown-linux-gnu"
 )
 
 # 构建参数

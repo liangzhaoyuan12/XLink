@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 jsonwebtoken = "9.3.1"
-openssl = { version = "0.10", features = ["vendored"] }
+rustls = "0.23.31"
 p256 = { version = "0.13", features = ["ecdsa", "jwk", "pkcs8"] }
 serde = { version = "1.0", features = ["derive"] }
 base64 = "0.22.1"
@@ -13,7 +13,7 @@ rand = "0.8.5"
 ecdsa = "0.16.9"
 url = "2.4.1"
 tokio = {version = "1.47.1", features = ["full"]}
-reqwest = { version = "0.12", features = ["json"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde_json = "1.0.143"
 uuid = { version = "1.18.0", features = ["v4"] }
 sha2 = "0.10.0"

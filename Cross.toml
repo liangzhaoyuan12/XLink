@@ -1,14 +1,8 @@
-[target.aarch64-apple-darwin]
-image = "joseluisq/rust-linux-darwin-builder"
-
-
 [target.riscv64gc-unknown-linux-gnu]
-pre-build = ["apt-get update", "apt-get install -y cmake"]
-
-[target.x86_64-apple-darwin]
-image = "demurgos/rust-cross-guest-x86_64-apple-darwin:2024.3"
 
 [target.i686-unknown-linux-gnu]
 
-
 [target.x86_64-unknown-linux-gnu]
+
+[target.aarch64-unknown-linux-gnu]
+
