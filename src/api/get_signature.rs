@@ -3,7 +3,7 @@ use ecdsa::Signature;
 use p256::ecdsa::signature::Signer;
 use p256::NistP256;
 use url::Url;
-use crate::api::get_jwt::jwt_instance; // 假设这个实例是正确的
+use crate::api::get_jwt::JWT_INSTANCE; // 假设这个实例是正确的
 use base64::{engine::general_purpose::STANDARD, Engine as _}; // 使用标准Base64编码
 
 // 获得Windows时间戳，单位为100纳秒
@@ -54,7 +54,7 @@ pub fn get_signature(url: &str, authorization_token: &str, payload: &str) -> Str
 
     // 使用私钥签名
     // 这里确保 jwt_instance.signing_key 是 p256::ecdsa::SigningKey
-    let signature: Signature<NistP256> = jwt_instance.signing_key.sign(&buf);
+    let signature: Signature<NistP256> = JWT_INSTANCE.get().unwrap().signing_key.sign(&buf);
     let signature_bytes = signature.to_bytes();
     
     // 构建最终头部

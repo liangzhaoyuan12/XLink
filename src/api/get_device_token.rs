@@ -5,7 +5,7 @@ use std::{str::FromStr};
 
 use anyhow::anyhow;
 use serde::{Serialize, Deserialize};
-use super::get_jwt::jwt_instance;
+use super::get_jwt::JWT_INSTANCE;
 
 
 /// 顶层认证请求结构体（字段名与JSON完全一致）
@@ -60,8 +60,8 @@ impl AuthRequest {
                     alg: "ES256".to_string(),
                     kty: "EC".to_string(),
                     crv: "P-256".to_string(),
-                    x: jwt_instance.x_b64.to_string(),
-                    y: jwt_instance.y_b64.to_string(),
+                    x: JWT_INSTANCE.get().unwrap().x_b64.to_string(),
+                    y: JWT_INSTANCE.get().unwrap().y_b64.to_string(),
                 },
             },
             RelyingParty: "http://auth.xboxlive.com".to_string(),

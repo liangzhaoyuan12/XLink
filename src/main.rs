@@ -4,6 +4,7 @@ use crate::db::{db_insert::db_insert, db_select::db_select};
 use crate::web_api::axum_manager::axum_init;
 use runtime::GLOBAL_RUNTIME;
 use crate::controller::controller_event;
+use api::get_jwt::jwt_init;
 
 mod api;
 mod db;
@@ -49,6 +50,7 @@ fn main() {
     //     });
     // });
     GLOBAL_RUNTIME.spawn(async {
+        jwt_init().await;
         axum_init().await;
         println!("Axum 服务已启动");
     });

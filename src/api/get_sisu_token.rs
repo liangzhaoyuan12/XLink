@@ -4,7 +4,7 @@ use serde::{Serialize, Deserialize};
 use reqwest::Client;
 use crate::{api::get_user_token::get_user_token, db::db_select::db_select};
 use crate::api::get_device_token::get_device_token;
-use crate::api::get_jwt::jwt_instance;
+use crate::api::get_jwt::JWT_INSTANCE;
 use crate::api::get_signature::get_signature;
 use crate::db::db_insert::db_insert;
 use anyhow::{anyhow, Result};
@@ -117,8 +117,9 @@ pub async fn get_sisu_token() -> Result<String> {
             }
         }
     }
+    let access_token = format!("t={}", get_user_token().await.unwrap());
     let payload = payload {
-        AccessToken: get_user_token().await.unwrap(),
+        AccessToken: access_token, // 这里是用户token
         AppId: "000000004c20a908".to_string(),
         DeviceToken: get_device_token().await.unwrap(),
         SandBox: "RETAIL".to_string(),
@@ -129,8 +130,8 @@ pub async fn get_sisu_token() -> Result<String> {
             alg: "ES256".to_string(),
             kty: "EC".to_string(),
             crv: "P-256".to_string(),
-            x: jwt_instance.x_b64.clone(),
-            y: jwt_instance.y_b64.clone(),
+            x: JWT_INSTANCE.get().unwrap().x_b64.clone(),
+            y: JWT_INSTANCE.get().unwrap().y_b64.clone(),
         }
     };
     let body = serde_json::to_string(&payload).unwrap();
@@ -146,6 +147,7 @@ pub async fn get_sisu_token() -> Result<String> {
     let response_code = response.status().as_u16();
     let response_body = response.text().await.unwrap();
 
+    println!("sisu_token_response body: {}", response_body);
     match response_code {
         200 => {
             let response_structure:XboxAuthResponse = serde_json::from_str(&response_body).unwrap();

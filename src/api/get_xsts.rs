@@ -22,7 +22,7 @@ struct Properties{
     SandboxId: String,
     DeviceToken: String,
     TitleToken: String,
-    UserTokens: String,
+    UserTokens: Vec<String>,
 }
 /* 接收json结构体 */
 #[derive(Debug, Serialize, Deserialize)]
@@ -67,27 +67,31 @@ pub async fn get_xsts_web_token() -> Result<xsts_web_token> {
             }
         }
     }
-    
+    let title_token = get_sisu_token().await.unwrap();
     let client = Client::new();
     let body = payload{
         Properties: Properties{
             SandboxId: "RETAIL".to_string(),
             DeviceToken: get_device_token().await.unwrap(),
-            TitleToken: get_sisu_token().await.unwrap(),
-            UserTokens: get_user_token().await.unwrap(),
+            TitleToken: title_token,
+            UserTokens: vec![get_user_token().await.unwrap()],
         },
         RelyingParty: "http://xboxlive.com".to_string(),
         TokenType: "JWT".to_string(),
     };
 
     let body = serde_json::to_string(&body).unwrap();
+    println!("XSTS Request Body: {}", body);
     
+    // let auth_token = get_sisu_token().await.unwrap();
     let signature = get_signature("https://xsts.auth.xboxlive.com/xsts/authorize", "", &body);
 
+    println!("XSTS Signature: {}", signature);
     let response = client.post("https://xsts.auth.xboxlive.com/xsts/authorize")
         .header("x-xbl-contract-version", "1")
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
         .header("Signature", signature)
+        // .header("Content-Type", "application/json")
         .body(body)
         .send().await.unwrap();
     let response_code = response.status().as_u16();
@@ -122,14 +126,14 @@ pub async fn get_xsts_stream_token() -> Result<String> {
             }
         }
     }
-    
+    let title_token = get_sisu_token().await.unwrap();
     let client = Client::new();
     let body = payload{
         Properties: Properties{
             SandboxId: "RETAIL".to_string(),
             DeviceToken: get_device_token().await.unwrap(),
-            TitleToken: get_sisu_token().await.unwrap(),
-            UserTokens: get_user_token().await.unwrap(),
+            TitleToken: title_token,
+            UserTokens: vec![get_user_token().await.unwrap()],
         },
         RelyingParty: "http://gssv.xboxlive.com/".to_string(),
         TokenType: "JWT".to_string(),
@@ -141,6 +145,7 @@ pub async fn get_xsts_stream_token() -> Result<String> {
 
     let response = client.post("https://xsts.auth.xboxlive.com/xsts/authorize")
         .header("x-xbl-contract-version", "1")
+        // .header("Content-Type", "application/json")
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
         .header("Signature", signature)
         .body(body)

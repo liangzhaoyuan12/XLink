@@ -35,7 +35,7 @@ struct response{
     refresh_token: String,
     expires_in: i64,
 }
-use crate::api::get_code_challange::code_challenge;
+use crate::api::get_code_challange::CodeChallenge;
 pub async fn get_user_token() ->  Result<String> {
     {
         match db_select("user_token_not_after").await {
@@ -59,7 +59,7 @@ pub async fn get_user_token() ->  Result<String> {
     let payload = Payload{
         client_id: "000000004c20a908".to_string(),
         code: db_select("sisu_code").await.expect("未获取到sisu_code, 请确认已经登陆微软帐号").value,
-        code_verifier: code_challenge::new().await.verifier,
+        code_verifier: CodeChallenge::new().await.verifier,
         grant_type: "authorization_code".to_string(),
         redirect_uri: "ms-xal-000000004c20a908://auth".to_string(),
         scope: "service::user.auth.xboxlive.com::MBI_SSL".to_string(),

@@ -2,7 +2,7 @@
 // 获取登陆重定向地址
 use serde::{Deserialize, Serialize};
 
-use crate::{api::{get_code_challange::code_challenge, get_device_token::get_device_token, get_random_state::get_random_state, get_signature::get_signature}, db::db_insert::db_insert};
+use crate::{api::{get_code_challange::CodeChallenge, get_device_token::get_device_token, get_random_state::get_random_state, get_signature::get_signature}, db::db_insert::db_insert};
 
 // body 结构体
 #[derive(Serialize, Deserialize, Debug)]
@@ -47,8 +47,8 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
         Offers: vec!["service::user.auth.xboxlive.com::MBI_SSL".to_string()],
         Query: QueryParams {
             display: "android_phone".to_string(),
-            code_challenge: code_challenge::new().await.value,
-            code_challenge_method: code_challenge::new().await.method,
+            code_challenge: CodeChallenge::new().await.value,
+            code_challenge_method: CodeChallenge::new().await.method,
             state: get_random_state(),
         }
     };
