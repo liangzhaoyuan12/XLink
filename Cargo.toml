@@ -35,7 +35,3 @@ webrtc = "0.13.0"
 sdl2 = {version = "0.38.0", features = ["bundled", "static-link"]}
 byteorder = "1.5.0"
 webrtc-util = "0.11.0"
-gstreamer-rtp = "0.24.2"
-gstreamer = "0.24.2"
-gstreamer-app = "0.24.2"
-gstreamer-video = "0.24.2"
