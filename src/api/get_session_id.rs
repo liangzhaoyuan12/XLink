@@ -104,7 +104,7 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
             }
         }
     }"#;
-    let device_info = device_info.replace("\n", "to");
+    let device_info = device_info.replace("\n", "");
 
     let payload = payload{
         clientSessionId: "".to_string(),
@@ -139,8 +139,9 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
     let response_code = response.status().as_u16();
     let response_text = response.text().await.unwrap();
 
+    println!("get_session_id response text: {}", response_text);
     match response_code {
-        200 => {
+        200..=299 => {
             let response:response = serde_json::from_str(&response_text).unwrap();
             let session_id = response.sessionId;
             // 将session_status设置为true, 证明数据库的session_id有效

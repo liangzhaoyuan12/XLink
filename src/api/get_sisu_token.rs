@@ -2,11 +2,12 @@ use std::str::FromStr;
 
 use serde::{Serialize, Deserialize};
 use reqwest::Client;
+use crate::db::db_select;
 use crate::{api::get_user_token::get_user_token, db::db_select::db_select};
 use crate::api::get_device_token::get_device_token;
 use crate::api::get_jwt::JWT_INSTANCE;
 use crate::api::get_signature::get_signature;
-use crate::db::db_insert::db_insert;
+use crate::db::db_insert::{self, db_insert};
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Utc};
 
@@ -104,7 +105,6 @@ struct XuiAuthorizationClaims {
     prv: String,
 }
 
-
 pub async fn get_sisu_token() -> Result<String> {
     {
         // 检查数据库的sisu_token是否过期
@@ -117,6 +117,49 @@ pub async fn get_sisu_token() -> Result<String> {
             }
         }
     }
+    get_sisu_and_title_token().await.unwrap();
+    return Ok(db_select("sisu_token").await.unwrap().value);
+
+}
+pub async fn get_title_token() -> Result<String> {
+    {
+        // 检查数据库的sisu_token是否过期
+        if let Ok(not_after) = db_select("title_token_not_after").await {
+            let not_after:DateTime<Utc> = DateTime::from_str(&not_after.value).unwrap();
+            let now = Utc::now();
+            if(now < not_after){
+                // 没过期，直接返回
+                return Ok(db_select("title_token").await.unwrap().value);
+            }
+        }
+    }
+    get_sisu_and_title_token().await.unwrap();
+    return Ok(db_select("title_token").await.unwrap().value);
+}
+pub async fn get_sisu_device_token() -> Result<String> {
+    if let Ok(sisu_device_token) = db_select("sisu_device_token").await {
+        return Ok(sisu_device_token.value);
+    } else {
+        get_sisu_and_title_token().await.unwrap();
+        return Ok(db_select("sisu_device_token").await.unwrap().value);
+    }
+}
+pub async fn get_sisu_user_token() -> Result<String> {
+    {
+        if let Ok(sisu_user_token_not_after) = db_select("sisu_user_token_not_after").await {
+            let not_after:DateTime<Utc> = DateTime::from_str(&sisu_user_token_not_after.value).unwrap();
+            let now = Utc::now();
+            if(now < not_after){
+                // 没过期，直接返回
+                return Ok(db_select("sisu_user_token").await.unwrap().value);
+            }
+        }
+    }
+    get_sisu_and_title_token().await.unwrap();
+    return Ok(db_select("sisu_user_token").await.unwrap().value);
+}
+// 用于过期时重新获取token
+async fn get_sisu_and_title_token() -> Result<()> {
     let access_token = format!("t={}", get_user_token().await.unwrap());
     let payload = payload {
         AccessToken: access_token, // 这里是用户token
@@ -147,16 +190,21 @@ pub async fn get_sisu_token() -> Result<String> {
     let response_code = response.status().as_u16();
     let response_body = response.text().await.unwrap();
 
-    println!("sisu_token_response body: {}", response_body);
+    // println!("sisu_token_response body: {}", response_body);
     match response_code {
         200 => {
             let response_structure:XboxAuthResponse = serde_json::from_str(&response_body).unwrap();
-            db_insert("sisu_token", &response_structure.TitleToken.Token).await.unwrap();
-            db_insert("sisu_token_not_after", &response_structure.TitleToken.NotAfter).await.unwrap();
-            return Ok(response_structure.TitleToken.Token);
+            db_insert("title_token", &response_structure.TitleToken.Token).await.unwrap();
+            db_insert("title_token_not_after", &response_structure.TitleToken.NotAfter).await.unwrap();
+            db_insert("sisu_token", &response_structure.AuthorizationToken.Token).await.unwrap();
+            db_insert("sisu_token_not_after", &response_structure.AuthorizationToken.NotAfter).await.unwrap();
+            db_insert("sisu_device_token", &response_structure.DeviceToken).await.unwrap();
+            db_insert("sisu_user_token", &response_structure.UserToken.Token).await.unwrap();
+            db_insert("sisu_user_token_not_after", &response_structure.UserToken.NotAfter).await.unwrap();
+            return Ok(());
         }
         _ => {
-            return Err(anyhow!("failed to get sisu token, response code: {}",response_code));
+            return Err(anyhow!("failed to get sisu and title token, response code: {}",response_code));
         }
     }
 }

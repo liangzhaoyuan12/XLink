@@ -8,7 +8,7 @@ use tokio::time::{sleep, Duration};
 
 #[derive(Serialize, Deserialize, Debug)]
 struct response {
-    status: String,
+    state: String,
 }
 
 pub async fn get_session_status() -> Result<()> {
@@ -28,12 +28,13 @@ pub async fn get_session_status() -> Result<()> {
         match  response_code{
             200 => {
                 let response: response = serde_json::from_str(&response_text).unwrap();
-                if(response.status == "Provisioned"){
+                if(response.state == "Provisioned"){
+                    println!("the session is provisioned, state: {}", response.state);
                     return Ok(());
                 } else {
                     // 等待两秒后继续轮询
                     sleep(Duration::from_secs(2)).await;
-                    println!("the session isn't provisioned, retrying...   status: {}", response.status);
+                    println!("the session isn't provisioned, retrying...   state: {}", response.state);
                 }
             }
             _ => {

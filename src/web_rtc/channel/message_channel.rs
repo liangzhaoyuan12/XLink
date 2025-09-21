@@ -27,7 +27,8 @@ pub async fn message_channel_init(message_channel: Arc<RTCDataChannel>) {
         Box::pin(async move{
             solve_message(message, channel).await; // 处理消息
         })
-    }))
+    }));
+    println!("message通道初始化结束");
 }
 
 fn generate_message(content: &str, target: &str) -> String {
@@ -72,6 +73,8 @@ async fn solve_message(message: String, message_channel: Arc<RTCDataChannel>) {
                 message_channel.send_text(device_capability()).await.unwrap();
                 // 屏幕尺寸
                 message_channel.send_text(screen_size()).await.unwrap();
+
+                println!("message通道配置发送完成");
             }
     }
 }

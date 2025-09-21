@@ -75,13 +75,15 @@ pub async fn get_stream_token() -> Result<String> {
     };
 
     let payload = serde_json::to_string(&payload).unwrap();
+    println!("get_stream_token payload: {}", payload);
+    println!("get_stream_token payload's length: {}", payload.len());
     
     let client = Client::new();
-    let response = client.post("https://xhome.gssv-play-prod.xboxlive.com")
+    let response = client.post("https://xhome.gssv-play-prod.xboxlive.com/v2/login/user")
         .header("Content-Type", "application/json")
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
         .header("x-gssv-client", "XboxComBrowser")
-        .header("kContent-Lengthey", 1987)
+        .header("Content-Length", payload.len())
         .body(payload)
         .send().await.unwrap();
 

@@ -1,8 +1,5 @@
-// 使用ffmpeg解码, 将数据通过管道输出, 使用ffplay播放
-// 在ffmpeg中实现了硬件解码
-// use tokio::process::{Command, Child};
 use std::process::{Command, Child};
-use std::path::{PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use anyhow::Result;
 use once_cell::sync::Lazy;
@@ -33,19 +30,17 @@ impl PlayerManager {
 
     pub async fn play_sdp(&self, media_type: MediaType) -> Result<()> {
         let mut path_str = String::new();
-        // 用于控制视频全屏和音频无窗口播放
-        let mut command = String::new();
         let mut ffmpeg_args: Vec<&str> = Vec::new();
         let mut ffplay_args: Vec<&str> = Vec::new();
         let mut volume = String::new();
 
+        // FFmpeg 解码配置
         ffmpeg_args.push("-hwaccel");
         ffmpeg_args.push("auto");
         ffmpeg_args.push("-protocol_whitelist");
         ffmpeg_args.push("file,udp,rtp");
         ffmpeg_args.push("-i");
-        
-        
+
         match media_type {
             MediaType::Video => {
                 path_str = VIDEO_SDP_PATH.to_str().unwrap().to_string();
@@ -54,7 +49,10 @@ impl PlayerManager {
                 ffmpeg_args.push("nut");
                 ffmpeg_args.push("-");
 
-                ffplay_args.push("-fs");
+                // FFplay 播放配置（视频）
+                ffplay_args.push("-f");
+                ffplay_args.push("nut");
+                ffplay_args.push("-fs"); // 全屏
                 ffplay_args.push("-");
             }
             MediaType::Audio => {
@@ -64,16 +62,18 @@ impl PlayerManager {
                 ffmpeg_args.push("nut");
                 ffmpeg_args.push("-");
 
+                // FFplay 播放配置（音频）
+                ffplay_args.push("-f");
+                ffplay_args.push("nut");
                 ffplay_args.push("-nodisp");
-
-                command = "-nodisp".to_string();
-                volume = GLOBAL_RUNTIME.block_on(get_volume()).to_string();
+                volume = get_volume().await.to_string();
                 ffplay_args.push("-volume");
                 ffplay_args.push(&volume);
                 ffplay_args.push("-");
             }
         }
 
+        // 启动 FFmpeg 解码进程
         let mut ffmpeg_child = Command::new("ffmpeg")
             .args(ffmpeg_args)
             .stdout(std::process::Stdio::piped())
@@ -81,17 +81,19 @@ impl PlayerManager {
 
         let ffmpeg_stdout = ffmpeg_child.stdout.take().unwrap();
 
+        // 启动 FFplay 播放进程
         let mut ffplay_child = Command::new("ffplay")
             .args(ffplay_args)
             .stdin(ffmpeg_stdout)
             .spawn()?; // 非阻塞启动
 
+        // 保存子进程句柄
         let mut list = self.processes.lock().unwrap();
-        list.push(ffplay_child); // 将子进程添加到列表中
+        list.push(ffplay_child);
         list.push(ffmpeg_child);
+
         Ok(())
     }
-
 
     pub async fn stop_all(&self) {
         let mut list = self.processes.lock().unwrap();

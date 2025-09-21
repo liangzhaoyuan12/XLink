@@ -1,3 +1,4 @@
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::Mutex;
@@ -9,6 +10,13 @@ use bytes::Bytes;
 use crate::controller::channel::{AXIS_CHANNEL, BUTTON_CHANNEL};
 use crate::controller::controller_event::{controller_rumble, controller_rumble_trigger};
 use super::message_channel::IS_ACK;
+use once_cell::sync::Lazy;
+use std::sync::atomic::Ordering;
+
+// 使用标志位控制通道的互斥锁释放问题
+// 默认false表示不能持有锁
+// 当通道初始化完成后设置为true, 允许持有锁
+pub static INPUT_CHANNEL_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
 
 #[derive(Debug, Default)]
 struct GamepadState {
@@ -51,6 +59,7 @@ async fn send_client_metadata(input_channel: Arc<RTCDataChannel>, sequence: &mut
     *sequence += 1;
     let bytes = Bytes::from(buffer);
     let _ = input_channel.send(&bytes).await;
+    println!("input通道客户端元数据发送完成");
 }
 
 pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
@@ -65,6 +74,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 定时发送 Gamepad 数据包
     {
+        println!("input通道定时发送 Gamepad 数据包");
         let state = state.clone();
         let sequence = sequence.clone();
         let input_channel = input_channel.clone();
@@ -105,40 +115,54 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 按钮事件监听
     {
+        println!("input通道按钮事件监听");
         let state = state.clone();
         let button_rx = BUTTON_CHANNEL.1.lock().await;
+        let channel_status = INPUT_CHANNEL_STATUS.clone();
         tokio::spawn(async move {
             let mut button_rx = button_rx;
-            while let Some(msg) = button_rx.recv().await {
-                let mut state = state.lock().await;
-                let parts: Vec<&str> = msg.split(" = ").collect();
-                if parts.len() != 2 { continue; }
-                let key = parts[0];
-                let pressed = parts[1] == "Down";
+            loop {
+                tokio::select! {
+                    // biased关键字表示优先处理排在上面的任务----即优先处理button_rx.recv()，避免被其他任务饿死
+                    biased;
+                    Some(msg) = button_rx.recv() => {
+                        let mut state = state.lock().await;
+                        let parts: Vec<&str> = msg.split(" = ").collect();
+                        if parts.len() != 2 { continue; }
+                        let key = parts[0];
+                        let pressed = parts[1] == "Down";
 
-                let bit = match key {
-                    "Guide" => 2,          // Xbox 西瓜键
-                    "Start" => 4,          // Menu键（中间偏右）
-                    "Back" => 8,           // View键（中间偏左）
-                    "A" => 16,
-                    "B" => 32,
-                    "X" => 64,
-                    "Y" => 128,
-                    "DPadUp" => 256,
-                    "DPadDown" => 512,
-                    "DPadLeft" => 1024,
-                    "DPadRight" => 2048,
-                    "LeftShoulder" => 4096,
-                    "RightShoulder" => 8192,
-                    "LeftStick" => 16384,
-                    "RightStick" => 32768,
-                    _ => 0,
-                };
-                if bit != 0 {
-                    if pressed {
-                        state.button_mask |= bit;
-                    } else {
-                        state.button_mask &= !bit;
+                        let bit = match key {
+                            "Guide" => 2,          // Xbox 西瓜键
+                            "Start" => 4,          // Menu键（中间偏右）
+                            "Back" => 8,           // View键（中间偏左）
+                            "A" => 16,
+                            "B" => 32,
+                            "X" => 64,
+                            "Y" => 128,
+                            "DPadUp" => 256,
+                            "DPadDown" => 512,
+                            "DPadLeft" => 1024,
+                            "DPadRight" => 2048,
+                            "LeftShoulder" => 4096,
+                            "RightShoulder" => 8192,
+                            "LeftStick" => 16384,
+                            "RightStick" => 32768,
+                            _ => 0,
+                        };
+                        if bit != 0 {
+                            if pressed {
+                                state.button_mask |= bit;
+                            } else {
+                                state.button_mask &= !bit;
+                            }
+                        }
+
+                    }
+                    _ = sleep(Duration::from_secs(1)) => {
+                        if channel_status.load(Ordering::SeqCst) {
+                            break;
+                        }
                     }
                 }
             }
@@ -147,32 +171,48 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 摇杆事件监听
     {
+        println!("input通道摇杆事件监听");
         let state = state.clone();
         let axis_rx = AXIS_CHANNEL.1.lock().await;
+        let channel_status = INPUT_CHANNEL_STATUS.clone();
         tokio::spawn(async move {
             let mut axis_rx = axis_rx;
-            while let Some(msg) = axis_rx.recv().await {
-                let mut state = state.lock().await;
-                let parts: Vec<&str> = msg.split(" = ").collect();
-                if parts.len() != 2 { continue; }
-                let key = parts[0];
-                let value: i16 = parts[1].parse().unwrap_or(0);
+            loop {
+                tokio::select! {
+                    // biased关键字表示优先处理排在上面的任务----即优先处理axis_rx.recv()，避免被其他任务饿死
+                    biased;
+                    Some(msg) = axis_rx.recv() => {
+                        let mut state = state.lock().await;
+                        let parts: Vec<&str> = msg.split(" = ").collect();
+                        if parts.len() != 2 { continue; }
+                        let key = parts[0];
+                        let value: i16 = parts[1].parse().unwrap_or(0);
 
-                match key {
-                    "leftx" => state.left_x = value,
-                    "lefty" => state.left_y = value,
-                    "rightx" => state.right_x = value,
-                    "righty" => state.right_y = value,
-                    "triggerleft" => state.left_trigger = value as u16,
-                    "triggerright" => state.right_trigger = value as u16,
-                    _ => {}
+                        match key {
+                            "leftx" => state.left_x = value,
+                            "lefty" => state.left_y = value,
+                            "rightx" => state.right_x = value,
+                            "righty" => state.right_y = value,
+                            "triggerleft" => state.left_trigger = value as u16,
+                            "triggerright" => state.right_trigger = value as u16,
+                            _ => {}
+                        }
+
+                    }
+                    _ = sleep(Duration::from_secs(1)) => {
+                        if channel_status.load(Ordering::SeqCst) {
+                            break;
+                        }
+                    }
                 }
+
             }
         });
     }
 
     // ✅ 接收震动数据包并驱动手柄震动
     {
+        println!("input通道接收震动数据包并驱动手柄震动");
         let input_channel = input_channel.clone();
         input_channel.on_message(Box::new(move |msg| {
             let data = msg.data.to_vec();
@@ -223,4 +263,5 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
             Box::pin(async {})
         }));
     }
+    println!("input通道初始化结束");
 }

@@ -5,6 +5,8 @@ use crate::web_api::axum_manager::axum_init;
 use runtime::GLOBAL_RUNTIME;
 use crate::controller::controller_event;
 use api::get_jwt::jwt_init;
+use rustls::crypto::ring;
+use gstreamer as gst;
 
 mod api;
 mod db;
@@ -49,6 +51,11 @@ fn main() {
     //         println!("Axum 服务已启动");
     //     });
     // });
+
+    // 初始化 GStreamer
+    gst::init().unwrap(); 
+    // 强制使用rustls的ring特性
+    ring::default_provider().install_default().unwrap();
     GLOBAL_RUNTIME.spawn(async {
         jwt_init().await;
         axum_init().await;

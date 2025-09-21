@@ -2,6 +2,9 @@ use crate::api::close_session::close_session;
 use crate::media::media_ctrl::stop;
 use super::channel::message_channel::IS_ACK;
 use super::init::PEER_CONNECTION;
+use super::divide_audio_video::{AUDIO_TRACK_STATUS, VIDEO_TRACK_STATUS};
+use std::sync::atomic::Ordering;
+use super::channel::{input_channel::INPUT_CHANNEL_STATUS, control_channel::CONTROL_CHANNEL_STATUS};
 
 pub async fn close() {
     // 结束会话, 通过信令通知主机
@@ -14,4 +17,11 @@ pub async fn close() {
     if let Some(peer_conn) = PEER_CONNECTION.lock().await.take() {
         peer_conn.close().await.unwrap();
     }
+    let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
+    audio_track_status.store(false, Ordering::SeqCst);
+    video_track_status.store(false, Ordering::SeqCst);
+    let (input_channel_status, control_channel_status) = (INPUT_CHANNEL_STATUS.clone(), CONTROL_CHANNEL_STATUS.clone());
+    input_channel_status.store(false, Ordering::SeqCst);
+    control_channel_status.store(false, Ordering::SeqCst);
+    println!("Session closed.");
 }

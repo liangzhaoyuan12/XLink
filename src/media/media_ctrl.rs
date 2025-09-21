@@ -9,7 +9,7 @@ use super::VIDEO_AVAILABLE_DEFAULT;
 static PLAYER_MANAGER: Lazy<PlayerManager> = Lazy::new(PlayerManager::new);
 
 pub async fn play() {
-    let path = get_path();
+    // let path = get_path();
     if(get_video_available().await) {
         PLAYER_MANAGER.play_sdp(MediaType::Video).await.unwrap();
     }

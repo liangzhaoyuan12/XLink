@@ -4,7 +4,7 @@ use serde::{Serialize, Deserialize};
 use reqwest::Client;
 use crate::db::{db_select::db_select, db_insert::db_insert};
 use crate::api::get_signature::get_signature;
-use crate::api::{get_device_token::get_device_token, get_sisu_token::get_sisu_token, get_user_token::get_user_token};
+use crate::api::{get_sisu_token::{get_sisu_device_token, get_sisu_user_token, get_title_token}};
 use anyhow::{Result,anyhow};
 use serde_json;
 use chrono::{DateTime, Utc};
@@ -67,14 +67,14 @@ pub async fn get_xsts_web_token() -> Result<xsts_web_token> {
             }
         }
     }
-    let title_token = get_sisu_token().await.unwrap();
+    let title_token = get_title_token().await.unwrap();
     let client = Client::new();
     let body = payload{
         Properties: Properties{
             SandboxId: "RETAIL".to_string(),
-            DeviceToken: get_device_token().await.unwrap(),
+            DeviceToken: get_sisu_device_token().await.unwrap(),
             TitleToken: title_token,
-            UserTokens: vec![get_user_token().await.unwrap()],
+            UserTokens: vec![get_sisu_user_token().await.unwrap()],
         },
         RelyingParty: "http://xboxlive.com".to_string(),
         TokenType: "JWT".to_string(),
@@ -126,14 +126,14 @@ pub async fn get_xsts_stream_token() -> Result<String> {
             }
         }
     }
-    let title_token = get_sisu_token().await.unwrap();
+    let title_token = get_title_token().await.unwrap();
     let client = Client::new();
     let body = payload{
         Properties: Properties{
             SandboxId: "RETAIL".to_string(),
-            DeviceToken: get_device_token().await.unwrap(),
+            DeviceToken: get_sisu_device_token().await.unwrap(),
             TitleToken: title_token,
-            UserTokens: vec![get_user_token().await.unwrap()],
+            UserTokens: vec![get_sisu_user_token().await.unwrap()],
         },
         RelyingParty: "http://gssv.xboxlive.com/".to_string(),
         TokenType: "JWT".to_string(),

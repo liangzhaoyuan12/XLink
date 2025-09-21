@@ -3,11 +3,12 @@
 use once_cell::sync::Lazy;
 use tokio::sync::Mutex;
 use tokio::sync::mpsc::{channel, unbounded_channel, Receiver, Sender, UnboundedReceiver, UnboundedSender};
+use std::sync::Arc;
 
 // 用于发送手柄连接状态的通道(连接或断开)
-pub static CONNECT_STATUS_CHANNEL: Lazy<(Sender<String>, Mutex<Receiver<String>>)> = Lazy::new(|| {
+pub static CONNECT_STATUS_CHANNEL: Lazy<(Sender<String>, Arc<Mutex<Receiver<String>>>)> = Lazy::new(|| {
     let (tx, rx) = channel(32);
-    (tx, Mutex::new(rx))
+    (tx, Arc::new(Mutex::new(rx)))
 });
 
 // 发送手柄摇杆数据的通道
