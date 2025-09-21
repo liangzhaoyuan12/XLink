@@ -1,8 +1,12 @@
 use webrtc::rtp::{packet::Packet, header::Header};
 use webrtc_util::Marshal;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tokio::net::UdpSocket;
 use webrtc::track::track_remote::TrackRemote;
+use std::fs::{read_to_string, write};
+use std::path::Path;
+use base64::{engine::general_purpose::STANDARD, Engine};
+use crate::get_path::get_path;
 
 /// 构造单一 NALU 的 RTP 包
 fn build_nalu_packet(
@@ -38,7 +42,6 @@ fn is_idr_start(payload: &[u8]) -> bool {
     match nal_type {
         5 => true, // 单一 NAL 单元，IDR
         28 => {
-            // FU-A 分片格式
             if payload.len() < 2 {
                 return false;
             }
@@ -51,13 +54,62 @@ fn is_idr_start(payload: &[u8]) -> bool {
     }
 }
 
-/// 主函数：转发 WebRTC RTP 包到 UDP，并在关键帧前插入 SPS/PPS
+/// 更新 SDP 文件中的 SPS/PPS 行
+fn update_sdp_file(sps: &[u8], pps: &[u8]) {
+    let sps_b64 = STANDARD.encode(sps);
+    let pps_b64 = STANDARD.encode(pps);
+    let fmtp_line = format!(
+        "a=fmtp:102 packetization-mode=1; sprop-parameter-sets={},{}",
+        sps_b64, pps_b64
+    );
+
+    let path = get_path().join("sdp").join("VideoSDP.sdp");
+    let original = match read_to_string(&path) {
+        Ok(content) => content,
+        Err(_) => {
+            println!("⚠️ SDP 文件不存在，跳过写入");
+            return;
+        }
+    };
+
+    let updated = if original.contains("a=fmtp:102") {
+        original
+            .lines()
+            .map(|line| {
+                if line.starts_with("a=fmtp:102") {
+                    fmtp_line.clone()
+                } else {
+                    line.to_string()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    } else {
+        let mut lines = Vec::new();
+        let mut inserted = false;
+        for line in original.lines() {
+            lines.push(line.to_string());
+            if !inserted && line.trim() == "a=rtpmap:102 H264/90000" {
+                lines.push(fmtp_line.clone());
+                inserted = true;
+            }
+        }
+        lines.join("\n")
+    };
+
+    if let Err(e) = write(path, updated) {
+        println!("❌ 写入 SDP 文件失败: {}", e);
+    } else {
+        println!("✅ 已更新 SDP 文件中的 SPS/PPS");
+    }
+}
+
+/// 主函数：从 RTP 流中捕获 SPS/PPS 并在关键帧前注入
 pub async fn send_rtp_to_udp(
     track: Arc<TrackRemote>,
     target_addr: &str,
-    sps: Vec<u8>,
-    pps: Vec<u8>,
     payload_type: u8,
+    is_video: bool,
 ) {
     let socket = UdpSocket::bind("0.0.0.0:0").await.unwrap();
 
@@ -65,49 +117,107 @@ pub async fn send_rtp_to_udp(
     let mut sequence_number: u16 = 1;
     let mut last_timestamp = 0;
 
+    let sps_cache = Arc::new(Mutex::new(None::<Vec<u8>>));
+    let pps_cache = Arc::new(Mutex::new(None::<Vec<u8>>));
+    let sdp_written = Arc::new(Mutex::new(false));
+
     loop {
         match track.read_rtp().await {
             Ok(packet) => {
                 let rtp_packet = packet.0;
                 let payload = &rtp_packet.payload;
                 let current_timestamp = rtp_packet.header.timestamp;
-                
-                // 只有在检测到关键帧的起始包，并且时间戳发生变化时，才发送 SPS/PPS
-                if is_idr_start(payload) && current_timestamp != last_timestamp {
-                    println!("检测到关键帧，发送 SPS/PPS ...");
 
-                    // 发送 SPS 包
-                    let sps_packet = build_nalu_packet(
-                        &sps,
-                        ssrc,
-                        sequence_number,
-                        current_timestamp,
-                        payload_type,
-                        false, // SPS/PPS 并非帧的结束，Marker 位为 false
-                    );
-                    socket.send_to(&sps_packet.marshal().unwrap(), target_addr).await.unwrap();
-                    sequence_number += 1;
-
-                    // 发送 PPS 包
-                    let pps_packet = build_nalu_packet(
-                        &pps,
-                        ssrc,
-                        sequence_number,
-                        current_timestamp,
-                        payload_type,
-                        false, // PPS 并非帧的结束，Marker 位为 false
-                    );
-                    socket.send_to(&pps_packet.marshal().unwrap(), target_addr).await.unwrap();
-                    sequence_number += 1;
-                    
-                    last_timestamp = current_timestamp;
+                if payload.is_empty() {
+                    continue;
                 }
 
-                // 转发原始 RTP 包（重写序列号、SSRC）
+                if is_video {
+                    let nal_type = payload[0] & 0x1F;
+
+                    // STAP-A 聚合包
+                    if nal_type == 24 {
+                        let mut offset = 1;
+                        while offset + 2 <= payload.len() {
+                            let nalu_size = u16::from_be_bytes([payload[offset], payload[offset + 1]]) as usize;
+                            offset += 2;
+                            if offset + nalu_size > payload.len() {
+                                break;
+                            }
+                            let nalu_data = &payload[offset..offset + nalu_size];
+                            let sub_nal_type = nalu_data[0] & 0x1F;
+                            match sub_nal_type {
+                                7 => {
+                                    let mut sps_lock = sps_cache.lock().unwrap();
+                                    *sps_lock = Some(nalu_data.to_vec());
+                                    println!("✅ 从 STAP-A 捕获 SPS");
+                                }
+                                8 => {
+                                    let mut pps_lock = pps_cache.lock().unwrap();
+                                    *pps_lock = Some(nalu_data.to_vec());
+                                    println!("✅ 从 STAP-A 捕获 PPS");
+                                }
+                                _ => {}
+                            }
+                            offset += nalu_size;
+                        }
+                    } else {
+                        match nal_type {
+                            7 => {
+                                let mut sps_lock = sps_cache.lock().unwrap();
+                                *sps_lock = Some(payload.to_vec());
+                                println!("✅ 捕获 SPS");
+                            }
+                            8 => {
+                                let mut pps_lock = pps_cache.lock().unwrap();
+                                *pps_lock = Some(payload.to_vec());
+                                println!("✅ 捕获 PPS");
+                            }
+                            _ => {}
+                        }
+                    }
+
+                    // 在关键帧前发送 SPS/PPS
+                    if is_idr_start(payload) && current_timestamp != last_timestamp {
+                        let sps_data = sps_cache.lock().unwrap().clone();
+                        let pps_data = pps_cache.lock().unwrap().clone();
+
+                        if let (Some(sps), Some(pps)) = (sps_data.clone(), pps_data.clone()) {
+                            println!("🟢 关键帧前注入 SPS/PPS");
+
+                            let should_write = {
+                                let mut written_flag = sdp_written.lock().unwrap();
+                                if !*written_flag {
+                                    *written_flag = true;
+                                    true
+                                } else {
+                                    false
+                                }
+                            };
+
+                            if should_write {
+                                update_sdp_file(&sps, &pps);
+                            }
+
+                            let sps_packet = build_nalu_packet(&sps, ssrc, sequence_number, current_timestamp, payload_type, false);
+                            socket.send_to(&sps_packet.marshal().unwrap(), target_addr).await.unwrap();
+                            sequence_number += 1;
+
+                            let pps_packet = build_nalu_packet(&pps, ssrc, sequence_number, current_timestamp, payload_type, false);
+                            socket.send_to(&pps_packet.marshal().unwrap(), target_addr).await.unwrap();
+                            sequence_number += 1;
+                        } else {
+                            println!("⚠️ SPS/PPS 缓存为空，无法注入");
+                        }
+
+                        last_timestamp = current_timestamp;
+                    }
+                }
+
                 let mut forwarded_packet = rtp_packet.clone();
                 forwarded_packet.header.sequence_number = sequence_number;
                 forwarded_packet.header.ssrc = ssrc;
-                
+
                 let raw_forwarded_packet = forwarded_packet.marshal().unwrap();
                 socket.send_to(&raw_forwarded_packet, target_addr).await.unwrap();
                 sequence_number += 1;

@@ -57,25 +57,25 @@ pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
                 pps = parts.next().and_then(|s| STANDARD.decode(s).ok()).unwrap_or_default();
             }            
             let payload_type = codec.payload_type;
-            if !sps.is_empty() && !pps.is_empty() {
-                println!("✅ SPS/PPS 提取成功: SPS {} bytes, PPS {} bytes", sps.len(), pps.len());
-            } else {
-                println!("⚠️ 未能提取 SPS/PPS，可能 SDP 格式异常");
-            }
+            // if !sps.is_empty() && !pps.is_empty() {
+            //     println!("✅ SPS/PPS 提取成功: SPS {} bytes, PPS {} bytes", sps.len(), pps.len());
+            // } else {
+            //     println!("⚠️ 未能提取 SPS/PPS，可能 SDP 格式异常");
+            // }
             match kind {
                 RTPCodecType::Audio => {
                     // 音频轨道
                     // 设置音频轨道状态为true
                     audio_track_status.store(true, Ordering::SeqCst);
                     write_to_sdp_file(codec_type::Audio, sdp).unwrap();
-                    send_rtp_to_udp(track_clone, audio_addr, sps, pps, payload_type).await;
+                    send_rtp_to_udp(track_clone, audio_addr, payload_type, false).await;
                 }
                 RTPCodecType::Video => {
                     // 视频轨道
                     // 设置视频轨道状态为true
                     video_track_status.store(true, Ordering::SeqCst);
                     write_to_sdp_file(codec_type::Video, sdp).unwrap();
-                    send_rtp_to_udp(track_clone, video_addr, sps, pps, payload_type).await;
+                    send_rtp_to_udp(track_clone, video_addr, payload_type, true).await;
                 }
                 _ => {
                     // 未指定
