@@ -8,6 +8,7 @@ use super::MediaType;
 use std::vec::Vec;
 use crate::GLOBAL_RUNTIME;
 use super::volume::get_volume;
+use std::process::Stdio;
 
 static AUDIO_SDP_PATH: Lazy<PathBuf> = Lazy::new(|| {
     get_path().join("sdp").join("AudioSDP.sdp")
@@ -76,7 +77,8 @@ impl PlayerManager {
         // 启动 FFmpeg 解码进程
         let mut ffmpeg_child = Command::new("ffmpeg")
             .args(ffmpeg_args)
-            .stdout(std::process::Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null()) // 不显示日志
             .spawn()?; // 非阻塞启动
 
         let ffmpeg_stdout = ffmpeg_child.stdout.take().unwrap();
@@ -85,6 +87,8 @@ impl PlayerManager {
         let mut ffplay_child = Command::new("ffplay")
             .args(ffplay_args)
             .stdin(ffmpeg_stdout)
+            .stdout(Stdio::null()) // 不显示日志
+            .stderr(Stdio::null()) // 不显示日志
             .spawn()?; // 非阻塞启动
 
         // 保存子进程句柄
