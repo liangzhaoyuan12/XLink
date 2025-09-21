@@ -219,7 +219,7 @@ pub async fn send_rtp_to_udp(
 
                 let raw_forwarded_packet = forwarded_packet.marshal().unwrap();
                 socket.send_to(&raw_forwarded_packet, target_addr).await.unwrap();
-                sequence_number += 1;
+                sequence_number = sequence_number.wrapping_add(1);
             }
             Err(err) => {
                 eprintln!("❌ RTP 读取失败: {:?}", err);
