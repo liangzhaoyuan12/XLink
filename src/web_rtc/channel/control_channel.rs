@@ -19,7 +19,7 @@ pub static CONTROL_CHANNEL_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new
 pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
     // 等待message通道握手完成
     loop {
-        if unsafe { IS_ACK } {
+        if IS_ACK.load(Ordering::SeqCst) {
             break;
         }
         // 防止异步阻塞

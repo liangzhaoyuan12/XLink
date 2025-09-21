@@ -1,10 +1,11 @@
-use std::sync::Arc;
+use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use serde_json::json;
 use webrtc::data_channel::RTCDataChannel;
 use serde::{Deserialize, Serialize};
+use once_cell::sync::Lazy;
 
 // 用以标志是否成功握手
-pub static mut IS_ACK: bool = false;
+pub static IS_ACK: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
 #[derive(Serialize, Deserialize, Debug)]
 struct Ack {
     r#type: String,
@@ -60,7 +61,7 @@ async fn solve_message(message: String, message_channel: Arc<RTCDataChannel>) {
             if(response.r#type == "HandshakeAck") {
                 // 握手成功, 发送配置信息
                 println!("message通道握手成功");
-                unsafe { IS_ACK = true; };
+                IS_ACK.store(true, Ordering::SeqCst);
                 // UI配置
                 message_channel.send_text(configuration()).await.unwrap();
                 // 客户端ID

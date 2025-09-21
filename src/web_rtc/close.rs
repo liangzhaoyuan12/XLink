@@ -12,7 +12,8 @@ pub async fn close() {
     // 结束ffplay和ffmpeg进程
     stop().await;
     // 将message通道的ACK标志位设置为false
-    unsafe { IS_ACK = false; }
+    IS_ACK.store(false, Ordering::SeqCst);
+
     // 关闭peerConnection
     if let Some(peer_conn) = PEER_CONNECTION.lock().await.take() {
         peer_conn.close().await.unwrap();

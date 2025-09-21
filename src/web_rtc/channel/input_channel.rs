@@ -41,7 +41,7 @@ fn current_timestamp_ms() -> f64 {
 // 初始化客户端元数据
 async fn send_client_metadata(input_channel: Arc<RTCDataChannel>, sequence: &mut u32) {
     loop {
-        if(unsafe {IS_ACK}) {
+        if(IS_ACK.load(Ordering::SeqCst)) {
             // 等待握手完成
             break;
         }
