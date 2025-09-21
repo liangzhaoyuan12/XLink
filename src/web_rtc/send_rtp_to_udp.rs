@@ -104,7 +104,6 @@ fn update_sdp_file(sps: &[u8], pps: &[u8]) {
     }
 }
 
-/// 主函数：从 RTP 流中捕获 SPS/PPS 并在关键帧前注入
 pub async fn send_rtp_to_udp(
     track: Arc<TrackRemote>,
     target_addr: &str,
@@ -115,7 +114,6 @@ pub async fn send_rtp_to_udp(
 
     let ssrc = 0x12345678;
     let mut sequence_number: u16 = 1;
-    let mut last_timestamp = 0;
 
     let sps_cache = Arc::new(Mutex::new(None::<Vec<u8>>));
     let pps_cache = Arc::new(Mutex::new(None::<Vec<u8>>));
@@ -126,7 +124,6 @@ pub async fn send_rtp_to_udp(
             Ok(packet) => {
                 let rtp_packet = packet.0;
                 let payload = &rtp_packet.payload;
-                let current_timestamp = rtp_packet.header.timestamp;
 
                 if payload.is_empty() {
                     continue;
@@ -177,40 +174,24 @@ pub async fn send_rtp_to_udp(
                         }
                     }
 
-                    // 在关键帧前发送 SPS/PPS
-                    if is_idr_start(payload) && current_timestamp != last_timestamp {
-                        let sps_data = sps_cache.lock().unwrap().clone();
-                        let pps_data = pps_cache.lock().unwrap().clone();
+                    // 写入 SDP 文件（只写一次）
+                    let sps_data = sps_cache.lock().unwrap().clone();
+                    let pps_data = pps_cache.lock().unwrap().clone();
 
-                        if let (Some(sps), Some(pps)) = (sps_data.clone(), pps_data.clone()) {
-                            println!("🟢 关键帧前注入 SPS/PPS");
-
-                            let should_write = {
-                                let mut written_flag = sdp_written.lock().unwrap();
-                                if !*written_flag {
-                                    *written_flag = true;
-                                    true
-                                } else {
-                                    false
-                                }
-                            };
-
-                            if should_write {
-                                update_sdp_file(&sps, &pps);
+                    if let (Some(sps), Some(pps)) = (sps_data.clone(), pps_data.clone()) {
+                        let should_write = {
+                            let mut written_flag = sdp_written.lock().unwrap();
+                            if !*written_flag {
+                                *written_flag = true;
+                                true
+                            } else {
+                                false
                             }
+                        };
 
-                            let sps_packet = build_nalu_packet(&sps, ssrc, sequence_number, current_timestamp, payload_type, false);
-                            socket.send_to(&sps_packet.marshal().unwrap(), target_addr).await.unwrap();
-                            sequence_number += 1;
-
-                            let pps_packet = build_nalu_packet(&pps, ssrc, sequence_number, current_timestamp, payload_type, false);
-                            socket.send_to(&pps_packet.marshal().unwrap(), target_addr).await.unwrap();
-                            sequence_number += 1;
-                        } else {
-                            println!("⚠️ SPS/PPS 缓存为空，无法注入");
+                        if should_write {
+                            update_sdp_file(&sps, &pps);
                         }
-
-                        last_timestamp = current_timestamp;
                     }
                 }
 
