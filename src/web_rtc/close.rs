@@ -5,6 +5,7 @@ use super::init::PEER_CONNECTION;
 use super::divide_audio_video::{AUDIO_TRACK_STATUS, VIDEO_TRACK_STATUS};
 use std::sync::atomic::Ordering;
 use super::channel::{input_channel::INPUT_CHANNEL_STATUS, control_channel::CONTROL_CHANNEL_STATUS};
+use super::send_rtp_to_udp::STATUS as RTP_STATUS;
 
 pub async fn close() {
     // 结束会话, 通过信令通知主机
@@ -21,8 +22,11 @@ pub async fn close() {
     let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
     audio_track_status.store(false, Ordering::SeqCst);
     video_track_status.store(false, Ordering::SeqCst);
+
     let (input_channel_status, control_channel_status) = (INPUT_CHANNEL_STATUS.clone(), CONTROL_CHANNEL_STATUS.clone());
     input_channel_status.store(false, Ordering::SeqCst);
     control_channel_status.store(false, Ordering::SeqCst);
+
+    RTP_STATUS.store(false, Ordering::SeqCst);
     println!("Session closed.");
 }

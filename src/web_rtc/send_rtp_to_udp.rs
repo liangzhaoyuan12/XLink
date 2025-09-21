@@ -1,5 +1,6 @@
 use webrtc::rtp::{packet::Packet, header::Header};
 use webrtc_util::Marshal;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use tokio::net::UdpSocket;
 use webrtc::track::track_remote::TrackRemote;
@@ -7,6 +8,11 @@ use std::fs::{read_to_string, write};
 use std::path::Path;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use crate::get_path::get_path;
+use once_cell::sync::Lazy;
+use std::sync::atomic::Ordering;
+
+// 控制捕获信息不重复打印
+pub static STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
 
 /// 构造单一 NALU 的 RTP 包
 fn build_nalu_packet(
@@ -147,12 +153,18 @@ pub async fn send_rtp_to_udp(
                                 7 => {
                                     let mut sps_lock = sps_cache.lock().unwrap();
                                     *sps_lock = Some(nalu_data.to_vec());
-                                    println!("✅ 从 STAP-A 捕获 SPS");
+                                    if !STATUS.load(Ordering::SeqCst) {
+                                        println!("✅ 从 STAP-A 捕获 SPS");
+                                    }
+                                    STATUS.store(true, Ordering::SeqCst);
                                 }
                                 8 => {
                                     let mut pps_lock = pps_cache.lock().unwrap();
                                     *pps_lock = Some(nalu_data.to_vec());
-                                    println!("✅ 从 STAP-A 捕获 PPS");
+                                    if !STATUS.load(Ordering::SeqCst) {
+                                        println!("✅ 从 STAP-A 捕获 PPS");
+                                    }
+                                    STATUS.store(true, Ordering::SeqCst);
                                 }
                                 _ => {}
                             }
@@ -163,12 +175,18 @@ pub async fn send_rtp_to_udp(
                             7 => {
                                 let mut sps_lock = sps_cache.lock().unwrap();
                                 *sps_lock = Some(payload.to_vec());
-                                println!("✅ 捕获 SPS");
+                                if !STATUS.load(Ordering::SeqCst) {
+                                    println!("✅ 捕获 SPS");
+                                }
+                                STATUS.store(true, Ordering::SeqCst);
                             }
                             8 => {
                                 let mut pps_lock = pps_cache.lock().unwrap();
                                 *pps_lock = Some(payload.to_vec());
-                                println!("✅ 捕获 PPS");
+                                if !STATUS.load(Ordering::SeqCst) {
+                                    println!("✅ 捕获 PPS");
+                                }
+                                STATUS.store(true, Ordering::SeqCst);
                             }
                             _ => {}
                         }
