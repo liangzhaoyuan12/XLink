@@ -199,8 +199,8 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                             "lefty" => state.left_y = value,
                             "rightx" => state.right_x = value,
                             "righty" => state.right_y = value,
-                            "triggerleft" => state.left_trigger = value as u16,
-                            "triggerright" => state.right_trigger = value as u16,
+                            "triggerleft" => state.left_trigger = (value as u16)*2,
+                            "triggerright" => state.right_trigger = (value as u16)*2,
                             _ => {}
                         }
                         drop(state);
