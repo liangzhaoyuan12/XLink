@@ -74,7 +74,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 定时发送 Gamepad 数据包
     {
-        println!("input通道定时发送 Gamepad 数据包");
+        // println!("input通道定时发送 Gamepad 数据包");
         let state = state.clone();
         let sequence = sequence.clone();
         let input_channel = input_channel.clone();
@@ -93,6 +93,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                 buffer.extend_from_slice(&seq.to_le_bytes());  // sequence
                 buffer.extend_from_slice(&timestamp.to_le_bytes()); // timestamp
                 *seq += 1;
+                drop(seq);
 
                 buffer.push(1); // count = 1
                 let state = state.lock().await;
@@ -106,9 +107,10 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                 buffer.extend_from_slice(&state.right_trigger.to_le_bytes());
                 buffer.extend_from_slice(&state.physical.to_le_bytes());
                 buffer.extend_from_slice(&state.virtual_.to_le_bytes());
-
+                drop(state);
                 let bytes = Bytes::from(buffer);
                 let _ = input_channel.send(&bytes).await;
+                // println!("input通道发送 Gamepad 数据包完成");
             }
         });
     }
@@ -126,6 +128,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     // biased关键字表示优先处理排在上面的任务----即优先处理button_rx.recv()，避免被其他任务饿死
                     biased;
                     Some(msg) = button_rx.recv() => {
+                        println!("input通道按钮事件监听: {}", msg);
                         let mut state = state.lock().await;
                         let parts: Vec<&str> = msg.split(" = ").collect();
                         if parts.len() != 2 { continue; }
@@ -157,15 +160,17 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                                 state.button_mask &= !bit;
                             }
                         }
-
+                        drop(state); // 释放锁
                     }
                     _ = sleep(Duration::from_secs(1)) => {
-                        if channel_status.load(Ordering::SeqCst) {
+                        if !channel_status.load(Ordering::SeqCst) {
+                            println!("input按钮监听监听结束");
                             break;
                         }
                     }
                 }
             }
+            drop(button_rx); // 释放锁
         });
     }
 
@@ -182,6 +187,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     // biased关键字表示优先处理排在上面的任务----即优先处理axis_rx.recv()，避免被其他任务饿死
                     biased;
                     Some(msg) = axis_rx.recv() => {
+                        println!("input通道摇杆事件监听: {}", msg);
                         let mut state = state.lock().await;
                         let parts: Vec<&str> = msg.split(" = ").collect();
                         if parts.len() != 2 { continue; }
@@ -197,16 +203,19 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                             "triggerright" => state.right_trigger = value as u16,
                             _ => {}
                         }
+                        drop(state);
 
                     }
                     _ = sleep(Duration::from_secs(1)) => {
-                        if channel_status.load(Ordering::SeqCst) {
+                        if !channel_status.load(Ordering::SeqCst) {
+                            println!("input摇杆监听监听结束");
                             break;
                         }
                     }
                 }
 
             }
+            drop(axis_rx); // 释放锁
         });
     }
 
@@ -232,6 +241,8 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                 let duration = cursor.read_u16::<LittleEndian>().unwrap_or(0);
                 let delay = cursor.read_u16::<LittleEndian>().unwrap_or(0);
                 let repeat = cursor.read_u8().unwrap_or(0);
+                println!("input通道收到震动数据包: rumble_type={}, left_motor={}, right_motor={}, left_trigger={}, right_trigger={}, duration={}, delay={}, repeat={}",
+                    rumble_type, left_motor, right_motor, left_trigger, right_trigger, duration, delay, repeat);
 
                 tokio::spawn(async move {
                     if delay > 0 {

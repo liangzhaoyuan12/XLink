@@ -51,13 +51,16 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
                     biased;
                     Some(status) = rx.recv() => {
                         if(status == "controller connected") {
+                            println!("线程通信: 收到手柄已连接");
                             control_channel.send_text(gamepad_connect()).await.unwrap();
                         } else if (status == "controller disconnected") {
+                            println!("线程通信: 收到手柄已断开");
                             control_channel.send_text(gamepad_disconnect()).await.unwrap();
                         }
                     }
                     _ = sleep(Duration::from_secs(1)) => {
-                        if channel_status.load(Ordering::SeqCst) {
+                        if !channel_status.load(Ordering::SeqCst) {
+                            println!("control通道监听监听结束");
                             break;
                         }
                     }
