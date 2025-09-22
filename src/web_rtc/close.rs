@@ -6,6 +6,8 @@ use super::divide_audio_video::{AUDIO_TRACK_STATUS, VIDEO_TRACK_STATUS};
 use std::sync::atomic::Ordering;
 use super::channel::{input_channel::INPUT_CHANNEL_STATUS, control_channel::CONTROL_CHANNEL_STATUS};
 use super::send_rtp_to_udp::STATUS as RTP_STATUS;
+// 用于检测xbox端是否主动断开连接, 如果断开连接则关闭所有进程
+use super::check_status::PEER_CONNECTION_STATUS;
 
 pub async fn close() {
     // 结束会话, 通过信令通知主机
@@ -29,4 +31,19 @@ pub async fn close() {
 
     RTP_STATUS.store(false, Ordering::SeqCst);
     println!("Session closed.");
+}
+
+// 检测到xbox端断开连接时调用
+pub async fn close_by_xbox_init() {
+    tokio::spawn(async {
+        loop {
+                if !PEER_CONNECTION_STATUS.load(Ordering::SeqCst) {
+                    // 将状态设置会true, 避免重复进入
+                    PEER_CONNECTION_STATUS.store(true, Ordering::SeqCst);
+                    close().await;
+                }
+                // 防止异步阻塞
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await
+        }
+    });
 }
