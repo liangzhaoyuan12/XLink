@@ -31,7 +31,11 @@ pub async fn get_session_status() -> Result<()> {
                 if(response.state == "Provisioned"){
                     println!("the session is provisioned, state: {}", response.state);
                     return Ok(());
-                } else {
+                } else if response.state == "Failed" {
+                    println!("the session failed to provision, state: {}", response.state);
+                    return Err(anyhow!("the session failed to provision"));
+                }
+                else {
                     // 等待两秒后继续轮询
                     sleep(Duration::from_secs(2)).await;
                     println!("the session isn't provisioned, retrying...   state: {}", response.state);
