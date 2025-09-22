@@ -13,6 +13,8 @@ use tokio::time::sleep;
 use tokio::time::Duration;
 use crate::web_rtc::close::close;
 use crate::api::get_session_id::get_session_id_status;
+use std::sync::Arc;
+use tokio::sync::Mutex;
 
 // 必须持有手柄对象才可以获取事件
 static mut CONTROLLER_MAP: Lazy<HashMap<u32, GameController>> = Lazy::new(|| HashMap::new());
@@ -34,27 +36,34 @@ pub fn handle_controller_event() {
     let mut event_pump = sdl_context.event_pump().unwrap();
     // 必须持有手柄对象才可以获取事件
 
-    let mut last_event_time = Instant::now();
+    // 初始化共享时间戳
+    let last_event_time = Arc::new(Mutex::new(Instant::now()));
 
-    GLOBAL_RUNTIME.spawn(async move{
+    // 异步任务中使用
+    let time_for_async = last_event_time.clone();
+    GLOBAL_RUNTIME.spawn(async move {
         loop {
             sleep(Duration::from_secs(1)).await;
-            // 只有在session处于激活状态时, 才会处理计数器
-            if(get_session_id_status()) {
-                if last_event_time.elapsed() > Duration::from_secs(20*60) {
+            if get_session_id_status() {
+                let time = time_for_async.lock().await;
+                if time.elapsed() > Duration::from_secs(20 * 60) {
                     println!("手柄长时间(20分钟)无事件, 结束串流");
                     close().await;
                 }
             } else {
-                // 如果session处于非激活状态, 则重置时间
-                last_event_time = Instant::now();
+                let mut time = time_for_async.lock().await;
+                *time = Instant::now();
             }
         }
     });
-
     loop {
         for event in event_pump.poll_iter() {
-            last_event_time = Instant::now();
+            // 异步更新时间戳，避免阻塞主线程
+            let time_for_sync = last_event_time.clone();
+            GLOBAL_RUNTIME.spawn(async move {
+                let mut time = time_for_sync.lock().await;
+                *time = Instant::now();
+            });
             match event {
                 // 手柄连接事件
                 Event::ControllerDeviceAdded { timestamp, which } => {
