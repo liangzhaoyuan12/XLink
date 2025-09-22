@@ -40,6 +40,7 @@ use super::divide_audio_video::check_tracks_status;
 use super::channel::input_channel::INPUT_CHANNEL_STATUS;
 use super::channel::control_channel::CONTROL_CHANNEL_STATUS;
 use std::sync::atomic::Ordering;
+use super::close::close_by_xbox_init;
 
 // WebRTC init
 pub static PEER_CONNECTION: Lazy<Arc<Mutex<Option<RTCPeerConnection>>>> = Lazy::new(|| {
@@ -341,6 +342,9 @@ pub async fn init() -> Result<()> {
     // 方便对连接进行释放
     let mut global_peer_conn = PEER_CONNECTION.lock().await;
     *global_peer_conn = Some(peer_connection);
+
+    // 检测xbox端是否主动断开连接, 如果断开连接则接收端启动关闭会话进程
+    close_by_xbox_init().await;
 
     println!("WebRTC init finished");
     return Ok(());
