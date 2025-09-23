@@ -11,7 +11,7 @@ use super::check_status::PEER_CONNECTION_STATUS;
 
 pub async fn close() {
     // 结束会话, 通过信令通知主机
-    close_session().await.unwrap();
+    close_session().await.unwrap_or(());
     // 结束ffplay和ffmpeg进程
     stop().await;
     // 将message通道的ACK标志位设置为false
