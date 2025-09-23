@@ -228,8 +228,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
             let mut cursor = Cursor::new(&data);
 
             let report_type = cursor.read_u16::<LittleEndian>().unwrap_or(0);
-            let _sequence = cursor.read_u32::<LittleEndian>().unwrap_or(0);
-            let _timestamp = cursor.read_f64::<LittleEndian>().unwrap_or(0.0);
+            // 移除了对sequence和timestamp的读取
 
             if report_type & 128 != 0 {
                 let rumble_type = cursor.read_u8().unwrap_or(0);
@@ -249,7 +248,8 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                         tokio::time::sleep(Duration::from_millis(delay as u64)).await;
                     }
 
-                    for _ in 0..=repeat {
+                    for i in 0..repeat {
+                        println!("震动第{}次", i+1);
                         if rumble_type == 0 {
                             controller_rumble(
                                 (left_motor as u16 * 65535 / 100),
@@ -268,6 +268,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                             tokio::time::sleep(Duration::from_millis(duration as u64)).await;
                         }
                     }
+                    println!("震动结束");
                 });
             }
 
