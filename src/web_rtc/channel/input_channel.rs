@@ -59,7 +59,7 @@ async fn send_client_metadata(input_channel: Arc<RTCDataChannel>, sequence: &mut
     *sequence += 1;
     let bytes = Bytes::from(buffer);
     let _ = input_channel.send(&bytes).await;
-    println!("input通道客户端元数据发送完成");
+    // println!("input通道客户端元数据发送完成");
 }
 
 pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
@@ -117,7 +117,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 按钮事件监听
     {
-        println!("input通道按钮事件监听");
+        // println!("input通道按钮事件监听");
         let state = state.clone();
         let button_rx = BUTTON_CHANNEL.1.lock().await;
         let channel_status = INPUT_CHANNEL_STATUS.clone();
@@ -128,7 +128,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     // biased关键字表示优先处理排在上面的任务----即优先处理button_rx.recv()，避免被其他任务饿死
                     biased;
                     Some(msg) = button_rx.recv() => {
-                        println!("input通道按钮事件监听: {}", msg);
+                        // println!("input通道按钮事件监听: {}", msg);
                         let mut state = state.lock().await;
                         let parts: Vec<&str> = msg.split(" = ").collect();
                         if parts.len() != 2 { continue; }
@@ -164,7 +164,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     }
                     _ = sleep(Duration::from_secs(1)) => {
                         if !channel_status.load(Ordering::SeqCst) {
-                            println!("input按钮监听监听结束");
+                            // println!("input按钮监听监听结束");
                             break;
                         }
                     }
@@ -176,7 +176,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 摇杆事件监听
     {
-        println!("input通道摇杆事件监听");
+        // println!("input通道摇杆事件监听");
         let state = state.clone();
         let axis_rx = AXIS_CHANNEL.1.lock().await;
         let channel_status = INPUT_CHANNEL_STATUS.clone();
@@ -187,7 +187,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     // biased关键字表示优先处理排在上面的任务----即优先处理axis_rx.recv()，避免被其他任务饿死
                     biased;
                     Some(msg) = axis_rx.recv() => {
-                        println!("input通道摇杆事件监听: {}", msg);
+                        // println!("input通道摇杆事件监听: {}", msg);
                         let mut state = state.lock().await;
                         let parts: Vec<&str> = msg.split(" = ").collect();
                         if parts.len() != 2 { continue; }
@@ -208,7 +208,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     }
                     _ = sleep(Duration::from_secs(1)) => {
                         if !channel_status.load(Ordering::SeqCst) {
-                            println!("input摇杆监听监听结束");
+                            // println!("input摇杆监听监听结束");
                             break;
                         }
                     }
@@ -221,7 +221,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 接收震动数据包并驱动手柄震动
     {
-        println!("input通道接收震动数据包并驱动手柄震动");
+        // println!("input通道接收震动数据包并驱动手柄震动");
         let input_channel = input_channel.clone();
         input_channel.on_message(Box::new(move |msg| {
             let data = msg.data.to_vec();
@@ -240,40 +240,42 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                 let duration = cursor.read_u16::<LittleEndian>().unwrap_or(0);
                 let delay = cursor.read_u16::<LittleEndian>().unwrap_or(0);
                 let repeat = cursor.read_u8().unwrap_or(0);
-                println!("input通道收到震动数据包: rumble_type={}, left_motor={}, right_motor={}, left_trigger={}, right_trigger={}, duration={}, delay={}, repeat={}",
-                    rumble_type, left_motor, right_motor, left_trigger, right_trigger, duration, delay, repeat);
+                // repeat 始终为235，所以忽略, 避免一直重复震动
+                // println!("input通道收到震动数据包: rumble_type={}, left_motor={}, right_motor={}, left_trigger={}, right_trigger={}, duration={}, delay={}, repeat={}",
+                //     rumble_type, left_motor, right_motor, left_trigger, right_trigger, duration, delay, repeat);
 
+                let repeat = 1;
                 tokio::spawn(async move {
                     if delay > 0 {
                         tokio::time::sleep(Duration::from_millis(delay as u64)).await;
                     }
 
                     for i in 0..repeat {
-                        println!("震动第{}次", i+1);
+                        // println!("震动第{}次", i+1);
                         if rumble_type == 0 {
                             controller_rumble(
-                                (left_motor as u16 * 65535 / 100),
-                                (right_motor as u16 * 65535 / 100),
+                                (left_motor as u32 * 65535 / 100) as u16,
+                                (right_motor as u32 * 65535 / 100) as u16,
                                 duration as u32,
                             );
                         }
 
                         controller_rumble_trigger(
-                            (left_trigger as u16 * 65535 / 100),
-                            (right_trigger as u16 * 65535 / 100),
+                            (left_trigger as u32 * 65535 / 100) as u16,
+                            (right_trigger as u32 * 65535 / 100) as u16,
                             duration as u32,
                         );
 
-                        if repeat > 0 {
-                            tokio::time::sleep(Duration::from_millis(duration as u64)).await;
-                        }
+                        // if repeat > 0 {
+                        //     tokio::time::sleep(Duration::from_millis(duration as u64)).await;
+                        // }
                     }
-                    println!("震动结束");
+                    // println!("震动结束");
                 });
             }
 
             Box::pin(async {})
         }));
     }
-    println!("input通道初始化结束");
+    // println!("input通道初始化结束");
 }
