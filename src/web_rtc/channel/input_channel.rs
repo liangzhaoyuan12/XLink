@@ -196,9 +196,9 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
                         match key {
                             "leftx" => state.left_x = value,
-                            "lefty" => state.left_y = value,
+                            "lefty" => state.left_y = value.saturating_neg(),
                             "rightx" => state.right_x = value,
-                            "righty" => state.right_y = value,
+                            "righty" => state.right_y = value.saturating_neg(),
                             "triggerleft" => state.left_trigger = (value as u16)*2,
                             "triggerright" => state.right_trigger = (value as u16)*2,
                             _ => {}
