@@ -15,10 +15,28 @@ use crate::web_rtc::close::close;
 use crate::api::get_session_id::get_session_id_status;
 use std::sync::Arc;
 use tokio::sync::Mutex;
+use crate::web_rtc::off_line_time::get_off_line_time;
+use super::reverse::{get_x_reverse, get_y_reverse};
 
 // 必须持有手柄对象才可以获取事件
 static mut CONTROLLER_MAP: Lazy<HashMap<u32, GameController>> = Lazy::new(|| HashMap::new());
 pub fn handle_controller_event() {
+    // 获取手柄x轴和y轴是否反向
+    let (x_reverse, y_reverse) = GLOBAL_RUNTIME.block_on(
+        async {
+            (get_x_reverse().await, get_y_reverse().await)
+        }
+    );
+
+    // 自动离线时间
+    let offline_time = GLOBAL_RUNTIME.block_on(
+        async {
+            get_off_line_time().await
+        }
+    );
+    // 更换成秒
+    let offline_time = offline_time*60;
+
     let sdl_context = sdl2::init().unwrap();
     // 在windows的环境下, 需要新开窗口, 窗口聚焦在前才能检测到手柄
     // 在linux下不需要
@@ -46,8 +64,8 @@ pub fn handle_controller_event() {
             sleep(Duration::from_secs(1)).await;
             if get_session_id_status() {
                 let time = time_for_async.lock().await;
-                if time.elapsed() > Duration::from_secs(20 * 60) {
-                    println!("手柄长时间(20分钟)无事件, 结束串流");
+                if time.elapsed() > Duration::from_secs(offline_time) {
+                    println!("手柄长时间({}分钟)无事件, 结束串流", offline_time/60);
                     close().await;
                 }
             } else {
@@ -93,16 +111,36 @@ pub fn handle_controller_event() {
                     let mut message = String::new();
                     match axis {
                         Axis::LeftX => {
-                            message = format!("leftx = {}", value);
+                            if x_reverse {
+                                // x轴反向
+                                message = format!("leftx = {}", value.saturating_neg());
+                            } else {
+                                message = format!("leftx = {}", value);
+                            }
                         }
                         Axis::LeftY => {
-                            message = format!("lefty = {}", value);
+                            if y_reverse {
+                                // y轴反向
+                                message = format!("lefty = {}", value.saturating_neg());
+                            } else {
+                                message = format!("lefty = {}", value);
+                            } 
                         }
                         Axis::RightX => {
-                            message = format!("rightx = {}", value);
+                            if x_reverse {
+                                // x轴反向
+                                message = format!("rightx = {}", value.saturating_neg());
+                            } else {
+                                message = format!("rightx = {}", value);
+                            }
                         }
                         Axis::RightY => {
-                            message = format!("righty = {}", value);
+                            if y_reverse {
+                                // y轴反向
+                                message = format!("righty = {}", value.saturating_neg());
+                            } else {
+                                message = format!("righty = {}", value);
+                            }
                         }
                         Axis::TriggerLeft => {
                             message = format!("triggerleft = {}", value);

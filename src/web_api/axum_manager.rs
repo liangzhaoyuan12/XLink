@@ -10,6 +10,7 @@ use super::sisu_login_url::{get_sisu_login_url, set_sisu_code_and_state};
 use super::stream_start_or_stop::{stream_start, stream_stop};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use tokio::signal;
+use super::setting::{get_setting, set_setting};
 
 pub async fn axum_init() {
     // 初始化日志
@@ -39,6 +40,7 @@ pub async fn axum_init() {
         .route("/api/set_sisu_code_and_state", post(set_sisu_code_and_state))
         .route("/api/stream_start", get(stream_start))
         .route("/api/stream_stop", get(stream_stop))
+        .route("/api/setting", get(get_setting).post(set_setting))
         .fallback_service(static_service)
         .layer(
             TraceLayer::new_for_http()
