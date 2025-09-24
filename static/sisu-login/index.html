@@ -16,20 +16,20 @@
   <button id="confirmBtn">确定</button>
 
   <script>
-    let loginWindow = null;
-
     // 先进入等待页面，等待后端返回登录地址
     document.getElementById("loginBtn").onclick = async () => {
-      loginWindow = window.open("/loading", "MicrosoftLogin");
+      // 弹出提示框提醒用户打开浏览器的控制台网络检测
+      alert("请在新打开的标签页中登录，并确保浏览器的控制台网络检测已开启，以便捕获登录后的跳转地址。");
+      
       try {
         const response = await fetch('/get_sisu_login_url');
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
         const data = await response.json();
-        if (loginWindow) {
-          loginWindow.location.href = data.url;
-        }
+        
+        // 直接在新标签页中打开获取到的登录链接
+        window.open(data.url, "_blank");
       } catch (error) {
         console.error('获取登录链接失败:', error);
       }
