@@ -22,7 +22,7 @@
       alert("请在新打开的标签页中登录，并确保浏览器的控制台网络检测已开启，以便捕获登录后的跳转地址。");
       
       try {
-        const response = await fetch('/get_sisu_login_url');
+        const response = await fetch('/api/get_sisu_login_url');
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }
@@ -38,7 +38,7 @@
     window.addEventListener("message", async (event) => {
       if (typeof event.data === "object" && event.data.code && event.data.state) {
         try {
-          const response = await fetch('/set_sisu_code_and_state', {
+          const response = await fetch('/api/set_sisu_code_and_state', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -74,7 +74,7 @@
         code = decodeURIComponent(code);
         state = decodeURIComponent(state);
     
-        const response = await fetch('/set_sisu_code_and_state', {
+        const response = await fetch('/api/set_sisu_code_and_state', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

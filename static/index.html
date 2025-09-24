@@ -72,7 +72,7 @@
 
     <script>
         function startStream() {
-            fetch('/stream_start')
+            fetch('/api/stream_start')
                 .then(response => {
                     if (response.ok) {
                         alert('串流已开始');
@@ -87,7 +87,7 @@
         }
         
         function stopStream() {
-            fetch('/stream_stop')
+            fetch('/api/stream_stop')
                 .then(response => {
                     if (response.ok) {
                         alert('串流已结束');

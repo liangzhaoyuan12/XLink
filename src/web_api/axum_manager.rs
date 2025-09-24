@@ -35,10 +35,10 @@ pub async fn axum_init() {
     
     let app = Router::new()
         .route("/ws", get(ws_handler))
-        .route("/get_sisu_login_url", get(get_sisu_login_url))
-        .route("/set_sisu_code_and_state", post(set_sisu_code_and_state))
-        .route("/stream_start", get(stream_start))
-        .route("/stream_stop", get(stream_stop))
+        .route("/api/get_sisu_login_url", get(get_sisu_login_url))
+        .route("/api/set_sisu_code_and_state", post(set_sisu_code_and_state))
+        .route("/api/stream_start", get(stream_start))
+        .route("/api/stream_stop", get(stream_stop))
         .fallback_service(static_service)
         .layer(
             TraceLayer::new_for_http()
