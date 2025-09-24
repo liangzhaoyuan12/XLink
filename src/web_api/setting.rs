@@ -6,6 +6,7 @@ use crate::web_rtc::turn::TurnServerConfig;
 use axum::Json;
 use crate::controller::reverse::{get_x_reverse, get_y_reverse, set_x_reverse, set_y_reverse};
 use crate::web_rtc::off_line_time::{get_off_line_time, set_off_line_time};
+use crate::db::db_delete::db_delete_all;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Setting {
@@ -65,4 +66,8 @@ pub async fn set_setting(Json(payload): Json<Setting>) {
     set_x_reverse(payload.X_Axis_Reverse).await;
     set_y_reverse(payload.Y_Axis_Reverse).await;
     set_off_line_time(payload.AutomaticOfflineTime).await;
+}
+
+pub async fn logout() {
+    db_delete_all().await.unwrap();
 }

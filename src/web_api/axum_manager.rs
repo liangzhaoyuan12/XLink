@@ -1,4 +1,4 @@
-use axum::{ routing::{get, post},  Router};
+use axum::{ routing::{delete, get, post},  Router};
 use tower_http::services::{ServeDir, ServeFile};
 use crate::get_path::get_path;
 use tokio::net::TcpListener;
@@ -10,7 +10,7 @@ use super::sisu_login_url::{get_sisu_login_url, set_sisu_code_and_state};
 use super::stream_start_or_stop::{stream_start, stream_stop};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use tokio::signal;
-use super::setting::{get_setting, set_setting};
+use super::setting::{get_setting, set_setting, logout};
 
 pub async fn axum_init() {
     // 初始化日志
@@ -41,6 +41,7 @@ pub async fn axum_init() {
         .route("/api/stream_start", get(stream_start))
         .route("/api/stream_stop", get(stream_stop))
         .route("/api/setting", get(get_setting).post(set_setting))
+        .route("/api/logout", delete(logout))
         .fallback_service(static_service)
         .layer(
             TraceLayer::new_for_http()

@@ -195,7 +195,7 @@
             document.getElementById('logout-btn').addEventListener('click', function() {
                 if (confirm('确定要退出登录吗？此操作将删除所有设置且不可逆！')) {
                     fetch('/api/logout', {
-                        method: 'POST'
+                        method: 'DELETE'
                     }).then(response => {
                         if (response.ok) {
                             alert('已退出登录，即将返回首页');
