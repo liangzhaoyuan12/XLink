@@ -12,7 +12,7 @@ pub mod media_ctrl;
 pub mod volume;
 
 // 默认播放视频和音频
-static VIDEO_AVAILABLE_DEFAULT: bool = true;
+static VIDEO_AVAILABLE_DEFAULT: bool = false;
 static AUDIO_AVAILABLE_DEFAULT: bool = true;
 
 enum MediaType {
