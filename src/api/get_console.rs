@@ -52,7 +52,7 @@ pub async fn get_console() -> Result<Vec<Console>> {
     let response_text = response.text().await.unwrap();
     match response_code {
         200 =>{
-            let response: XboxResponse = serde_json::from_str(&response_text).unwrap();
+            let response: XboxResponse = serde_json::from_str(&response_text)?;
             return Ok(response.result);
         }
         _ =>{

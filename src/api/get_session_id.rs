@@ -48,12 +48,12 @@ struct response {
 }
 /* 可接受host_id为空, 若为空,则必须session_id_status为true, 并且数据库存在session_id */
 pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
-
+    let mut host_id = host_id;
     if(host_id.clone().is_some()) {
         db_insert("host_id", &host_id.clone().unwrap()).await.unwrap();
     }
-    let mut _host_id = String::new();
     if(host_id.is_none()){
+        let mut _host_id = String::new();
         if(get_session_id_status()){
             // 判断是否已经处于开启对话的状态, 开启了则返回现在的session_id
             return Ok(db_select("session_id").await.unwrap().value);
@@ -65,8 +65,10 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
             // 会话为开启, 且数据库不存在host_id, 则返回错误
             return Err(anyhow!("host_id is none and session_id_status is false and database doesn't save host_id"));
         }
+        host_id = Some(_host_id);
     }
-    let host_id = _host_id;
+    let host_id = host_id.unwrap();
+    println!("host_id: {}", host_id);
     
 
     let device_info = r#"

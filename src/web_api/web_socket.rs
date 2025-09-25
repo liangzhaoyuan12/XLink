@@ -1,3 +1,6 @@
+// websocket通信协议在本项目中已经彻底废弃
+// 所有连接改用http协议进行通信
+
 use axum_extra::TypedHeader;
 use serde::{Deserialize, Serialize};
 use axum::{

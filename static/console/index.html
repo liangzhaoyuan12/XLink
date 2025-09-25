@@ -175,53 +175,6 @@
     </div>
 
     <script>
-        // WebSocket连接
-        let socket;
-        
-        function connectWebSocket() {
-            const protocol = window.location.protocol === "https:" ? "wss" : "ws";
-            const host = window.location.host;
-            socket = new WebSocket(`${protocol}://${host}/ws`);
-            
-            // WebSocket连接成功
-            socket.onopen = function(event) {
-                console.log('WebSocket连接已建立');
-            };
-            
-            // 监听WebSocket消息
-            socket.onmessage = function(event) {
-                const data = JSON.parse(event.data);
-                
-                if (data.key === 'console_list') {
-                    // 隐藏加载状态
-                    loadingElement.classList.add('hidden');
-                    consoleContainer.classList.remove('hidden');
-                    
-                    // 解析嵌套的JSON字符串
-                    const consoleData = JSON.parse(data.value);
-                    
-                    // 显示主机列表
-                    displayConsoleList(consoleData.console);
-                }
-            };
-            
-            // WebSocket连接错误
-            socket.onerror = function(error) {
-                console.error('WebSocket错误:', error);
-            };
-            
-            // WebSocket连接关闭
-            socket.onclose = function(event) {
-                console.log('WebSocket连接已关闭，将在1秒后尝试重连...');
-                setTimeout(function() {
-                    connectWebSocket();
-                }, 1000);
-            };
-        }
-        
-        // 初始化WebSocket连接
-        connectWebSocket();
-        
         // DOM元素
         const refreshBtn = document.getElementById('refreshBtn');
         const listViewBtn = document.getElementById('listViewBtn');
@@ -232,22 +185,67 @@
         // 当前视图模式
         let currentView = 'grid'; // 'list' 或 'grid'
         
+        // API基础URL
+        const apiUrl = '/api/console';
+        
+        // 获取主机列表
+        async function getConsoleList() {
+            try {
+                // 显示加载状态
+                consoleContainer.classList.add('hidden');
+                loadingElement.classList.remove('hidden');
+                
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    displayConsoleList(data.consoles || []);
+                } else {
+                    console.error('获取主机列表失败:', response.status);
+                    consoleContainer.innerHTML = '<div class="loading">获取主机列表失败</div>';
+                    consoleContainer.classList.remove('hidden');
+                    loadingElement.classList.add('hidden');
+                }
+            } catch (error) {
+                console.error('获取主机列表时发生错误:', error);
+                consoleContainer.innerHTML = '<div class="loading">获取主机列表时发生错误</div>';
+                consoleContainer.classList.remove('hidden');
+                loadingElement.classList.add('hidden');
+            }
+        }
+        
+        // 选择主机
+        async function selectConsole(consoleData) {
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(consoleData)
+                });
+                
+                if (response.ok) {
+                    // 选择成功后返回主页
+                    window.location.href = '/';
+                } else {
+                    console.error('选择主机失败:', response.status);
+                    alert('选择主机失败');
+                }
+            } catch (error) {
+                console.error('选择主机时发生错误:', error);
+                alert('选择主机时发生错误');
+            }
+        }
+        
         // 刷新主机列表
         refreshBtn.addEventListener('click', function() {
-            // 显示加载状态
-            consoleContainer.classList.add('hidden');
-            loadingElement.classList.remove('hidden');
-            
-            // 发送获取主机列表的命令
-            if (socket.readyState === WebSocket.OPEN) {
-                const command = {
-                    "key": "commands",
-                    "value": "get_console"
-                };
-                socket.send(JSON.stringify(command));
-            } else {
-                console.error('WebSocket连接未打开，无法发送消息');
-            }
+            getConsoleList();
         });
         
         // 切换到列表视图
@@ -281,6 +279,10 @@
         
         // 显示主机列表
         function displayConsoleList(consoles) {
+            // 隐藏加载状态
+            loadingElement.classList.add('hidden');
+            consoleContainer.classList.remove('hidden');
+            
             // 清空现有内容
             consoleContainer.innerHTML = '';
             
@@ -296,8 +298,8 @@
                 consoleItem.className = `console-item ${currentView}-view`;
                 
                 // 根据电源状态设置CSS类
-                const powerStateClass = console.powerState === 'On' ? 'power-on' : 'power-standby';
-                const powerStateText = console.powerState === 'On' ? '开机' : '待机';
+                const powerStateClass = console.powerState === 'on' ? 'power-on' : 'power-standby';
+                const powerStateText = console.powerState === 'on' ? '开机' : '待机';
                 
                 consoleItem.innerHTML = `
                     <div class="console-info">
@@ -311,7 +313,7 @@
                             <span class="power-state ${powerStateClass}">${powerStateText}</span>
                         </div>
                     </div>
-                    <button class="btn btn-stream" data-id="${console.id}">选择主机</button>
+                    <button class="btn btn-stream" data-console='${JSON.stringify(console)}'>选择主机</button>
                 `;
                 
                 consoleContainer.appendChild(consoleItem);
@@ -320,45 +322,15 @@
             // 为所有选择主机按钮添加事件监听器
             document.querySelectorAll('.btn-stream').forEach(button => {
                 button.addEventListener('click', function() {
-                    const consoleId = this.getAttribute('data-id');
-                    sendStreamCommand(consoleId);
+                    const consoleData = JSON.parse(this.getAttribute('data-console'));
+                    selectConsole(consoleData);
                 });
             });
         }
         
-        // 发送选择主机命令
-        function sendStreamCommand(consoleId) {
-            if (socket.readyState === WebSocket.OPEN) {
-                const command = {
-                    "key": "console_id",
-                    "value": consoleId
-                };
-                socket.send(JSON.stringify(command));
-                console.log('已发送选择主机命令:', command);
-                
-                // 发送命令后重定向到根目录
-                window.location.href = '/';
-            } else {
-                console.error('WebSocket连接未打开，无法发送消息');
-            }
-        }
-        
         // 页面加载完成后自动获取主机列表
         window.addEventListener('load', function() {
-            // 显示加载状态
-            consoleContainer.classList.add('hidden');
-            loadingElement.classList.remove('hidden');
-            
-            // 发送获取主机列表的命令
-            if (socket.readyState === WebSocket.OPEN) {
-                const command = {
-                    "key": "commands",
-                    "value": "get_console"
-                };
-                socket.send(JSON.stringify(command));
-            } else {
-                console.error('WebSocket连接未打开，无法发送消息');
-            }
+            getConsoleList();
         });
     </script>
 </body>

@@ -11,6 +11,7 @@ use super::stream_start_or_stop::{stream_start, stream_stop};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use tokio::signal;
 use super::setting::{get_setting, set_setting, logout};
+use super::console::{_get_console, _save_console};
 
 pub async fn axum_init() {
     // 初始化日志
@@ -35,13 +36,14 @@ pub async fn axum_init() {
         );
     
     let app = Router::new()
-        .route("/ws", get(ws_handler))
+        // .route("/ws", get(ws_handler))
         .route("/api/get_sisu_login_url", get(get_sisu_login_url))
         .route("/api/set_sisu_code_and_state", post(set_sisu_code_and_state))
         .route("/api/stream_start", get(stream_start))
         .route("/api/stream_stop", get(stream_stop))
         .route("/api/setting", get(get_setting).post(set_setting))
         .route("/api/logout", delete(logout))
+        .route("/api/console", get(_get_console).post(_save_console))
         .fallback_service(static_service)
         .layer(
             TraceLayer::new_for_http()
