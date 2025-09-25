@@ -1,7 +1,7 @@
 use axum::Json;
 use serde::{Deserialize, Serialize};
-use crate::api::get_session_id::get_session_id;
 use crate::api::get_console::{get_console, Console};
+use crate::db::db_insert::db_insert;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct ConsoleList {
@@ -21,5 +21,5 @@ pub async fn _get_console() -> Json<ConsoleList> {
     }
 }
 pub async fn _save_console(Json(payload): Json<Console>) {
-    get_session_id(Some(payload.id)).await.unwrap();
+    db_insert("host_id", &payload.id).await.unwrap();
 }
