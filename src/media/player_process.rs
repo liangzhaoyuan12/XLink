@@ -30,71 +30,39 @@ impl PlayerManager {
     }
 
     pub async fn play_sdp(&self, media_type: MediaType) -> Result<()> {
-        let mut path_str = String::new();
-        let mut ffmpeg_args: Vec<&str> = Vec::new();
-        let mut ffplay_args: Vec<&str> = Vec::new();
-        let mut volume = String::new();
-
-        // FFmpeg 解码配置
-        ffmpeg_args.push("-hwaccel");
-        ffmpeg_args.push("auto");
-        ffmpeg_args.push("-protocol_whitelist");
-        ffmpeg_args.push("file,udp,rtp");
-        ffmpeg_args.push("-i");
+        let path_str: String;
+        let mut ffplay_args: Vec<String> = Vec::new();
 
         match media_type {
             MediaType::Video => {
                 path_str = VIDEO_SDP_PATH.to_str().unwrap().to_string();
-                ffmpeg_args.push(&path_str);
-                ffmpeg_args.push("-f");
-                ffmpeg_args.push("nut");
-                ffmpeg_args.push("-");
-
-                // FFplay 播放配置（视频）
-                ffplay_args.push("-f");
-                ffplay_args.push("nut");
-                ffplay_args.push("-fs"); // 全屏
-                ffplay_args.push("-");
+                ffplay_args.push("-protocol_whitelist".into());
+                ffplay_args.push("file,udp,rtp".into());
+                ffplay_args.push("-i".into());
+                ffplay_args.push(path_str.clone());
+                ffplay_args.push("-fs".into()); // 全屏
             }
             MediaType::Audio => {
                 path_str = AUDIO_SDP_PATH.to_str().unwrap().to_string();
-                ffmpeg_args.push(&path_str);
-                ffmpeg_args.push("-f");
-                ffmpeg_args.push("nut");
-                ffmpeg_args.push("-");
-
-                // FFplay 播放配置（音频）
-                ffplay_args.push("-f");
-                ffplay_args.push("nut");
-                ffplay_args.push("-nodisp");
-                volume = get_volume().await.to_string();
-                ffplay_args.push("-volume");
-                ffplay_args.push(&volume);
-                ffplay_args.push("-");
+                let volume = get_volume().await.to_string();
+                ffplay_args.push("-protocol_whitelist".into());
+                ffplay_args.push("file,udp,rtp".into());
+                ffplay_args.push("-i".into());
+                ffplay_args.push(path_str.clone());
+                ffplay_args.push("-nodisp".into());
+                ffplay_args.push("-volume".into());
+                ffplay_args.push(volume);
             }
         }
 
-        // 启动 FFmpeg 解码进程
-        let mut ffmpeg_child = Command::new("ffmpeg")
-            .args(ffmpeg_args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null()) // 不显示日志
-            .spawn()?; // 非阻塞启动
-
-        let ffmpeg_stdout = ffmpeg_child.stdout.take().unwrap();
-
-        // 启动 FFplay 播放进程
-        let mut ffplay_child = Command::new("ffplay")
+        let child = Command::new("ffplay")
             .args(ffplay_args)
-            .stdin(ffmpeg_stdout)
-            .stdout(Stdio::null()) // 不显示日志
-            .stderr(Stdio::null()) // 不显示日志
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .spawn()?; // 非阻塞启动
 
-        // 保存子进程句柄
         let mut list = self.processes.lock().unwrap();
-        list.push(ffplay_child);
-        list.push(ffmpeg_child);
+        list.push(child);
 
         Ok(())
     }
