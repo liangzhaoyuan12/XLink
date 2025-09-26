@@ -1,8 +1,18 @@
 [target.riscv64gc-unknown-linux-gnu]
 
 [target.i686-unknown-linux-gnu]
+image = "ustclug/ubuntu:22.04"
+pre-build = [
+  "dpkg --add-architecture i386",
+  "apt-get update",
+  "apt-get install -y cmake gcc-multilib g++-multilib make pkg-config libc6-dev-i386 libgcc-12-dev:i386 libstdc++-12-dev:i386"
+]
 
 [target.x86_64-unknown-linux-gnu]
+image = "ustclug/ubuntu:22.04"
+pre-build = [
+  "apt-get update",
+  "apt-get install -y cmake gcc g++ make pkg-config gcc-x86-64-linux-gnu binutils-x86-64-linux-gnu"
+]
 
 [target.aarch64-unknown-linux-gnu]
-
