@@ -1,13 +1,12 @@
-// 获取线程通信的通道
-// 用到的通信通道是tokio的
 use once_cell::sync::Lazy;
 use tokio::sync::Mutex;
-use tokio::sync::mpsc::{channel, unbounded_channel, Receiver, Sender, UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use std::sync::Arc;
 
 // 用于发送手柄连接状态的通道(连接或断开)
-pub static CONNECT_STATUS_CHANNEL: Lazy<(Sender<String>, Arc<Mutex<Receiver<String>>>)> = Lazy::new(|| {
-    let (tx, rx) = channel(32);
+// 使用 unbounded 以便在 SDL2 线程中直接同步发送
+pub static CONNECT_STATUS_CHANNEL: Lazy<(UnboundedSender<String>, Arc<Mutex<UnboundedReceiver<String>>>)> = Lazy::new(|| {
+    let (tx, rx) = unbounded_channel();
     (tx, Arc::new(Mutex::new(rx)))
 });
 
