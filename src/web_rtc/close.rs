@@ -8,6 +8,7 @@ use super::channel::{input_channel::INPUT_CHANNEL_STATUS, control_channel::CONTR
 use super::send_rtp_to_udp::STATUS as RTP_STATUS;
 // 用于检测xbox端是否主动断开连接, 如果断开连接则关闭所有进程
 use super::check_status::PEER_CONNECTION_STATUS;
+use tracing::info;
 
 pub async fn close() {
     // 结束会话, 通过信令通知主机
@@ -19,7 +20,9 @@ pub async fn close() {
 
     // 关闭peerConnection
     if let Some(peer_conn) = PEER_CONNECTION.lock().await.take() {
-        peer_conn.close().await.unwrap();
+        peer_conn.close().await.unwrap_or_else(|e| {
+            tracing::error!(error = %e, "failed to close peer connection");
+        });
     }
     let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
     audio_track_status.store(false, Ordering::SeqCst);
@@ -30,7 +33,7 @@ pub async fn close() {
     control_channel_status.store(false, Ordering::SeqCst);
 
     RTP_STATUS.store(false, Ordering::SeqCst);
-    println!("Session closed.");
+    info!("Session closed.");
 }
 
 // 检测到xbox端断开连接时调用

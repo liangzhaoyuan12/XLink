@@ -23,8 +23,14 @@ impl TurnServerConfig {
     }
     
     pub async fn set(server: &str, username: &str, password: &str) {
-        db_insert("turn_server", server).await.unwrap();
-        db_insert("turn_username", username).await.unwrap();
-        db_insert("turn_password", password).await.unwrap();
+        if let Err(e) = db_insert("turn_server", server).await {
+            tracing::error!(error = %e, "failed to set turn_server");
+        }
+        if let Err(e) = db_insert("turn_username", username).await {
+            tracing::error!(error = %e, "failed to set turn_username");
+        }
+        if let Err(e) = db_insert("turn_password", password).await {
+            tracing::error!(error = %e, "failed to set turn_password");
+        }
     }
 }

@@ -6,6 +6,7 @@ use tokio::time::{sleep, Duration};
 use crate::controller::channel::CONNECT_STATUS_CHANNEL;
 use once_cell::sync::Lazy;
 use std::sync::atomic::Ordering;
+use tracing::info;
 
 pub static CONTROL_CHANNEL_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
 
@@ -26,7 +27,7 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
         sleep(Duration::from_millis(500)).await;
     }
 
-    println!("message通道握手完成, 开始初始化control通道");
+    info!("message通道握手完成, 开始初始化control通道");
     let authorizationRequest = json!(
         {
             "message": "authorizationRequest",
@@ -34,14 +35,20 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
         }
     ).to_string();
 
-    control_channel.send_text(authorizationRequest).await.unwrap();
-    control_channel.send_text(gamepad_disconnect()).await.unwrap();
+    if let Err(e) = control_channel.send_text(authorizationRequest).await {
+        tracing::error!(error = %e, "failed to send authorization request");
+    }
+    if let Err(e) = control_channel.send_text(gamepad_disconnect()).await {
+        tracing::error!(error = %e, "failed to send gamepad disconnect");
+    }
     sleep(Duration::from_millis(500)).await;
-    control_channel.send_text(gamepad_connect()).await.unwrap();
+    if let Err(e) = control_channel.send_text(gamepad_connect()).await {
+        tracing::error!(error = %e, "failed to send gamepad connect");
+    }
 
     let rx = CONNECT_STATUS_CHANNEL.1.clone();
     let channel_status = CONTROL_CHANNEL_STATUS.clone();
-    // println!("control通道初始化完成, 开始监听手柄连接状态");
+    // info!("control通道初始化完成, 开始监听手柄连接状态");
     tokio::spawn(
         async move{
             let mut rx = rx.lock().await;
@@ -51,16 +58,20 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
                     biased;
                     Some(status) = rx.recv() => {
                         if(status == "controller connected") {
-                            println!("线程通信: 收到手柄已连接");
-                            control_channel.send_text(gamepad_connect()).await.unwrap();
+                            info!("线程通信: 收到手柄已连接");
+                            if let Err(e) = control_channel.send_text(gamepad_connect()).await {
+                                tracing::error!(error = %e, "failed to send gamepad connect");
+                            }
                         } else if (status == "controller disconnected") {
-                            println!("线程通信: 收到手柄已断开");
-                            control_channel.send_text(gamepad_disconnect()).await.unwrap();
+                            info!("线程通信: 收到手柄已断开");
+                            if let Err(e) = control_channel.send_text(gamepad_disconnect()).await {
+                                tracing::error!(error = %e, "failed to send gamepad disconnect");
+                            }
                         }
                     }
                     _ = sleep(Duration::from_secs(1)) => {
                         if !channel_status.load(Ordering::SeqCst) {
-                            println!("control通道监听监听结束");
+                            info!("control通道监听监听结束");
                             break;
                         }
                     }
@@ -70,7 +81,7 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
     );
     // 接下来将在异步任务自动处理手柄状态的变更事件
 
-    println!("control通道初始化结束");
+    info!("control通道初始化结束");
 }
 
 fn gamepad_connect() -> String{

@@ -4,6 +4,7 @@ use sqlx::{SqlitePool,sqlite::{SqlitePoolOptions, SqliteConnectOptions}};
 use crate::get_path::get_path;
 use std::sync::Arc;
 use tokio::sync::OnceCell;
+use tracing::info;
 
 
 static DB_POOL: OnceCell<Arc<SqlitePool>> = OnceCell::const_new();
@@ -13,15 +14,16 @@ pub async fn db_init() -> Arc<SqlitePool>{
             .get_or_init(|| async {
                 let db_path = get_path().join("data").join("app.db");
 
-                if !db_path.parent().unwrap().exists() {
-                    fs::create_dir_all(db_path.parent().unwrap()).unwrap();
+                let parent = db_path.parent().expect("invalid db path");
+                if !parent.exists() {
+                    fs::create_dir_all(parent).expect("failed to create db directory");
                 }
-                // println!("db_path: {:?}", db_path);
+                // info!("db_path: {:?}", db_path);
 
                 let db_url = format!("sqlite://{}", db_path.to_string_lossy());
 
                 let connect_options = SqliteConnectOptions::from_str(&db_url)
-                    .unwrap()
+                    .expect("failed to parse db url")
                     .create_if_missing(true);
 
                 let pool = SqlitePoolOptions::new()

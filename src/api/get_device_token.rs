@@ -24,20 +24,9 @@ pub struct Properties {
     pub DeviceType: String,
     pub SerialNumber: String, // 格式为"{UUID}"
     pub Version: String,
-    pub ProofKey: ProofKey,
+    pub ProofKey: crate::types::ProofKey,
 }
 
-/// ProofKey字段结构体
-#[derive(Debug, Serialize, Deserialize)]
-struct ProofKey {
-    #[serde(rename = "use")] // 特殊处理：JSON中是小写use，与Rust关键字冲突
-    Use: String,
-    alg: String,
-    kty: String,
-    crv: String,
-    x: String,
-    y: String,
-}
 
 impl AuthRequest {
     /// 创建一个新的认证请求实例
@@ -55,13 +44,13 @@ impl AuthRequest {
                 DeviceType: "Android".to_string(),
                 SerialNumber: uuid_serial_number,
                 Version: "15.0".to_string(),
-                ProofKey: ProofKey {
-                    Use: "sig".to_string(),
+                ProofKey: crate::types::ProofKey {
+                    key_use: "sig".to_string(),
                     alg: "ES256".to_string(),
                     kty: "EC".to_string(),
                     crv: "P-256".to_string(),
-                    x: JWT_INSTANCE.get().unwrap().x_b64.to_string(),
-                    y: JWT_INSTANCE.get().unwrap().y_b64.to_string(),
+                    x: JWT_INSTANCE.get().expect("JWT not initialized").x_b64.to_string(),
+                    y: JWT_INSTANCE.get().expect("JWT not initialized").y_b64.to_string(),
                 },
             },
             RelyingParty: "http://auth.xboxlive.com".to_string(),
@@ -81,6 +70,8 @@ use reqwest::Client;
 use crate::{api::{get_signature::get_signature, get_uuid::get_uuid}, db::{db_insert::db_insert, db_select::db_select}};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
+use tracing::info;
+use crate::http_client::HTTP_CLIENT;
 
 pub async fn get_device_token() -> Result<String> {
 
@@ -91,17 +82,17 @@ pub async fn get_device_token() -> Result<String> {
             let now = Utc::now();
             if(now < expiry){
                 // 没过期，直接返回
-                return Ok(db_select("device_token").await.unwrap().value);
+                return Ok(db_select("device_token").await?.value);
             }
         }
     }
 
-    let client = Client::new();
+    let client = HTTP_CLIENT.clone();
     let auth_request = AuthRequest::new().await;
 
     let body = serde_json::to_string_pretty(&auth_request)?;
 
-    println!("body:{}", body);
+    info!("body:{}", body);
 
     let response = client.post("https://device.auth.xboxlive.com/device/authenticate")
         .header("x-xbl-contract-version", "1")
@@ -116,13 +107,13 @@ pub async fn get_device_token() -> Result<String> {
     let response_code :u16= response.status().as_u16();
     let response_text = response.text().await?;
 
-    println!("Device Auth Response: {}", response_text);
+    info!("Device Auth Response: {}", response_text);
 
     match response_code {
         200 => {
             let token:response_token = serde_json::from_str(&response_text)?;
-            db_insert("device_token", &token.Token).await.unwrap();
-            db_insert("device_token_not_after", &token.NotAfter).await.unwrap();
+            db_insert("device_token", &token.Token).await?;
+            db_insert("device_token_not_after", &token.NotAfter).await?;
             return Ok(token.Token);
         }
         // 403 => {

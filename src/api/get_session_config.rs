@@ -5,6 +5,7 @@ use crate::api::get_stream_token::get_stream_token;
 use crate::api::get_session_id::get_session_id;
 use anyhow::{Result, anyhow};
 use crate::api::get_session_status::get_session_status;
+use crate::http_client::HTTP_CLIENT;
 
 /* 返回主机的网络地址 */
 pub struct session_config{
@@ -40,21 +41,21 @@ struct Srtp {
 
 pub async fn get_session_config() -> Result<session_config>{
     // 等待会话状态为Provisioned
-    get_session_status().await.unwrap();
-    let client = Client::new();
-    let session_id = get_session_id(None).await.unwrap();
+    get_session_status().await?;
+    let client = HTTP_CLIENT.clone();
+    let session_id = get_session_id(None).await?;
     let url = format!("https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/{}/configuration",session_id);
-    let Authorization = format!("Bearer {}",get_stream_token().await.unwrap());
+    let Authorization = format!("Bearer {}",get_stream_token().await?);
 
     let response = client.get(url)
         .header("Content-Type", "application/json")
         .header("Authorization", Authorization)
-        .send().await.unwrap();
+        .send().await?;
     let response_code = response.status().as_u16();
-    let response_text = response.text().await.unwrap();
+    let response_text = response.text().await?;
     match response_code {
         200 => {
-            let response: response = serde_json::from_str(&response_text).unwrap();
+            let response: response = serde_json::from_str(&response_text)?;
             let session_config = session_config{
                 ipv4_address: response.serverDetails.ipV4Address,
                 ipv4_port: response.serverDetails.ipV4Port,
@@ -68,5 +69,4 @@ pub async fn get_session_config() -> Result<session_config>{
         }
     }
 }
-
 

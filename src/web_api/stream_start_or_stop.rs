@@ -3,7 +3,9 @@ use crate::web_rtc::init::init;
 
 
 pub async fn stream_start() {
-    init().await.unwrap();
+    if let Err(e) = init().await {
+        tracing::error!(error = %e, "failed to init WebRTC");
+    }
 }
 pub async fn stream_stop() {
     close().await;

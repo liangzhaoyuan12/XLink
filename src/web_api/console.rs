@@ -21,5 +21,7 @@ pub async fn _get_console() -> Json<ConsoleList> {
     }
 }
 pub async fn _save_console(Json(payload): Json<Console>) {
-    db_insert("host_id", &payload.id).await.unwrap();
+    if let Err(e) = db_insert("host_id", &payload.id).await {
+        tracing::error!(error = %e, "failed to save host_id");
+    }
 }

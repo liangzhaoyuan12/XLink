@@ -17,6 +17,7 @@ use serde_json;
 use std::sync::Arc;
 use once_cell::sync::Lazy;
 use headers::UserAgent;
+use tracing::{info, error};
 
 // -------------------- 数据结构 --------------------
 
@@ -36,7 +37,7 @@ pub async fn send_config(config: Config) {
     let dispatcher = CONFIG_DISPATCHER.lock().await;
     for (addr, sender) in dispatcher.iter() {
         if let Err(e) = sender.send(config.clone()) {
-            println!("❌ 广播给 {addr} 失败: {e}");
+            info!("❌ 广播给 {addr} 失败: {e}");
         }
     }
 }
@@ -52,14 +53,14 @@ pub async fn ws_handler(
         .map(|TypedHeader(ua)| ua.to_string())
         .unwrap_or_else(|| "Unknown browser".to_string());
 
-    println!("✅ `{user_agent}` at {addr} connected.");
+    info!("✅ `{user_agent}` at {addr} connected.");
     ws.on_upgrade(move |socket| handle_socket(socket, addr))
 }
 
 // -------------------- WebSocket 主处理 --------------------
 
 async fn handle_socket(socket: WebSocket, who: SocketAddr) {
-    println!("🔗 WebSocket 连接建立：{who}");
+    info!("🔗 WebSocket 连接建立：{who}");
 
     let (mut ws_sender, mut ws_receiver) = socket.split();
     let (config_tx, mut config_rx): (UnboundedSender<Config>, UnboundedReceiver<Config>) = unbounded_channel();
@@ -75,17 +76,17 @@ async fn handle_socket(socket: WebSocket, who: SocketAddr) {
             match result {
                 Ok(msg) => {
                     if let Message::Close(_) = msg {
-                        println!("❎ 客户端 {who} 主动关闭连接");
+                        info!("❎ 客户端 {who} 主动关闭连接");
                         break;
                     }
 
                     if let Some(config) = parse_config_message(msg, who) {
-                        println!("📥 收到来自 {who} 的 Config：key = {}, value = {}", config.key, config.value);
+                        info!("📥 收到来自 {who} 的 Config：key = {}, value = {}", config.key, config.value);
                         handle_config(config, who).await;
                     }
                 }
                 Err(e) => {
-                    println!("❌ 客户端 {who} 异常断开: {e}");
+                    info!("❌ 客户端 {who} 异常断开: {e}");
                     break;
                 }
             }
@@ -98,12 +99,12 @@ async fn handle_socket(socket: WebSocket, who: SocketAddr) {
             match serde_json::to_string(&config) {
                 Ok(json) => {
                     if ws_sender.send(Message::Text(json.into())).await.is_err() {
-                        println!("❌ 发送给 {who} 失败，连接可能已断开");
+                        info!("❌ 发送给 {who} 失败，连接可能已断开");
                         break;
                     }
                 }
                 Err(e) => {
-                    println!("❌ 序列化 Config 失败: {e}");
+                    info!("❌ 序列化 Config 失败: {e}");
                 }
             }
         }
@@ -119,7 +120,7 @@ async fn handle_socket(socket: WebSocket, who: SocketAddr) {
         dispatcher.remove(&who);
     }
 
-    println!("🔚 连接 {who} 已关闭");
+    info!("🔚 连接 {who} 已关闭");
 }
 
 // -------------------- 消息解析 --------------------
@@ -130,25 +131,25 @@ fn parse_config_message(msg: Message, who: SocketAddr) -> Option<Config> {
             match serde_json::from_str::<Config>(&text) {
                 Ok(config) => Some(config),
                 Err(e) => {
-                    println!("❌ 无法解析来自 {who} 的 JSON: {e}");
+                    info!("❌ 无法解析来自 {who} 的 JSON: {e}");
                     None
                 }
             }
         }
         Message::Binary(_) => {
-            println!("⚠️ 收到来自 {who} 的二进制消息，但不支持");
+            info!("⚠️ 收到来自 {who} 的二进制消息，但不支持");
             None
         }
         Message::Close(c) => {
-            println!("📴 收到来自 {who} 的关闭请求: {:?}", c);
+            info!("📴 收到来自 {who} 的关闭请求: {:?}", c);
             None
         }
         Message::Ping(v) => {
-            println!("📡 收到来自 {who} 的 ping: {:?}", v);
+            info!("📡 收到来自 {who} 的 ping: {:?}", v);
             None
         }
         Message::Pong(v) => {
-            println!("📡 收到来自 {who} 的 pong: {:?}", v);
+            info!("📡 收到来自 {who} 的 pong: {:?}", v);
             None
         }
     }
@@ -157,7 +158,7 @@ fn parse_config_message(msg: Message, who: SocketAddr) -> Option<Config> {
 // -------------------- 后端处理逻辑 --------------------
 
 async fn handle_config(config: Config, who: SocketAddr) {
-    println!("🛠️ 处理来自 {who} 的配置：{:?}", config);
+    info!("🛠️ 处理来自 {who} 的配置：{:?}", config);
     // 这里可以执行数据库写入、状态更新等操作
 
     match config.key.as_str() {
@@ -199,7 +200,7 @@ async fn handle_config(config: Config, who: SocketAddr) {
 
                 // 处理commands未匹配指令
                 _ => {
-                    eprintln!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
+                    error!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
                 }
 
             }
@@ -232,7 +233,7 @@ async fn handle_config(config: Config, who: SocketAddr) {
 
                 // 处理未匹配指令
                 _ => {
-                    eprintln!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
+                    error!("⚠️ 收到来自 {who} 的未知指令：{:?}", config);
                 }
             }
         }
@@ -281,9 +282,21 @@ struct ConsoleList {
     console: Vec<Console>,
 }
 async fn get_console_ws() {
-    let console = get_console().await.unwrap();
+    let console = match get_console().await {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::error!(error = %e, "failed to get console");
+            return;
+        }
+    };
     let console_list = ConsoleList { console };
-    let console_str = serde_json::to_string(&console_list).unwrap();
+    let console_str = match serde_json::to_string(&console_list) {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "failed to serialize console list");
+            return;
+        }
+    };
     send_config(Config {
         key: "console_list".to_string(),
         value: console_str,
@@ -356,7 +369,13 @@ async fn _get_turn() {
             username: turn.username,
             password: turn.password,
         };
-        let turn_server_str = serde_json::to_string(&_turn_server).unwrap();
+        let turn_server_str = match serde_json::to_string(&_turn_server) {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::error!(error = %e, "failed to serialize turn server");
+                return;
+            }
+        };
         send_config(Config {
             key: "turn_server".to_string(),
             value: turn_server_str,
@@ -378,32 +397,56 @@ async fn _get_turn() {
 // }
 use crate::db::db_delete::db_delete_all;
 async fn _db_delete_all() {
-    db_delete_all().await.unwrap();
+    db_delete_all().await.unwrap_or_else(|e| {
+        tracing::error!(error = %e, "failed to delete all db entries");
+    });
 }
 // -------------------- 存放非commands指令响应函数 --------------------
 use crate::api::get_session_id::get_session_id;
 async fn save_console_id(console_id: &str) {
-    get_session_id(Some(console_id.to_string())).await.unwrap();
+    if let Err(e) = get_session_id(Some(console_id.to_string())).await {
+        tracing::error!(error = %e, "failed to get session id");
+    }
 }
 use crate::media::volume::set_volume;
 async fn save_volume(volume: &str) {
-    set_volume(volume.parse::<u8>().unwrap()).await;
+    let parsed = volume.parse::<u8>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "failed to parse volume, using default 100");
+        100
+    });
+    set_volume(parsed).await;
 }
 use crate::web_rtc::code_rate::set_video_code_rate;
 async fn save_video_code_rate(video_code_rate: &str) {
-    set_video_code_rate(video_code_rate.parse::<u32>().unwrap()).await;
+    let parsed = video_code_rate.parse::<u32>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "failed to parse video code rate");
+        0
+    });
+    set_video_code_rate(parsed).await;
 }
 use crate::web_rtc::code_rate::set_audio_code_rate;
 async fn save_audio_code_rate(audio_code_rate: &str) {
-    set_audio_code_rate(audio_code_rate.parse::<u32>().unwrap()).await;
+    let parsed = audio_code_rate.parse::<u32>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "failed to parse audio code rate");
+        0
+    });
+    set_audio_code_rate(parsed).await;
 }
 use crate::media::media_ctrl::set_video_available;
 async fn save_video_available(video_available: &str) {
-    set_video_available(video_available.parse::<bool>().unwrap()).await;
+    let parsed = video_available.parse::<bool>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "failed to parse video available");
+        false
+    });
+    set_video_available(parsed).await;
 }
 use crate::media::media_ctrl::set_audio_available;
 async fn save_audio_available(audio_available: &str) {
-    set_audio_available(audio_available.parse::<bool>().unwrap()).await;
+    let parsed = audio_available.parse::<bool>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "failed to parse audio available");
+        false
+    });
+    set_audio_available(parsed).await;
 }
 /**
  * 通信格式:
@@ -414,6 +457,12 @@ async fn save_audio_available(audio_available: &str) {
  * }
  */
 async fn save_turn_server(turn_server: &str) {
-    let turn_server: turn_server = serde_json::from_str(turn_server).unwrap();
+    let turn_server: turn_server = match serde_json::from_str(turn_server) {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!(error = %e, "failed to parse turn server config");
+            return;
+        }
+    };
     TurnServerConfig::set(&turn_server.server, &turn_server.username, &turn_server.password).await;
 }

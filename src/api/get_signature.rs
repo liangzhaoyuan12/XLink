@@ -9,7 +9,8 @@ use base64::{engine::general_purpose::STANDARD, Engine as _}; // 使用标准Bas
 // 获得Windows时间戳，单位为100纳秒
 fn get_windows_timestamp() -> u64 {
     let now = SystemTime::now();
-    let duration_since_unix_epoch = now.duration_since(std::time::UNIX_EPOCH).unwrap();
+    let duration_since_unix_epoch = now.duration_since(std::time::UNIX_EPOCH)
+        .expect("system time should be after UNIX epoch");
     let unix_epoch_seconds = duration_since_unix_epoch.as_secs();
     
     // 转换为100纳秒单位
@@ -25,7 +26,7 @@ fn get_windows_timestamp() -> u64 {
  */
 pub fn get_signature(url: &str, authorization_token: &str, payload: &str) -> String {
     let timestamp = get_windows_timestamp();
-    let url_parsed = Url::parse(url).unwrap();
+    let url_parsed = Url::parse(url).expect("url should be valid");
     let path_and_query = url_parsed.path();
 
     let mut buf = Vec::new();
@@ -54,7 +55,9 @@ pub fn get_signature(url: &str, authorization_token: &str, payload: &str) -> Str
 
     // 使用私钥签名
     // 这里确保 jwt_instance.signing_key 是 p256::ecdsa::SigningKey
-    let signature: Signature<NistP256> = JWT_INSTANCE.get().unwrap().signing_key.sign(&buf);
+    let signature: Signature<NistP256> = JWT_INSTANCE.get()
+        .expect("JWT not initialized")
+        .signing_key.sign(&buf);
     let signature_bytes = signature.to_bytes();
     
     // 构建最终头部

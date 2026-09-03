@@ -3,6 +3,7 @@ use serde_json::json;
 use webrtc::data_channel::RTCDataChannel;
 use serde::{Deserialize, Serialize};
 use once_cell::sync::Lazy;
+use tracing::info;
 
 // 用以标志是否成功握手
 pub static IS_ACK: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
@@ -29,7 +30,7 @@ pub async fn message_channel_init(message_channel: Arc<RTCDataChannel>) {
             solve_message(message, channel).await; // 处理消息
         })
     }));
-    println!("message通道初始化结束");
+    info!("message通道初始化结束");
 }
 
 fn generate_message(content: &str, target: &str) -> String {
@@ -53,29 +54,43 @@ async fn hand_shake(message_channel: Arc<RTCDataChannel>) {
             "cv": "",
         }
     );
-    message_channel.send_text(hand_shake.to_string()).await.unwrap();
+    if let Err(e) = message_channel.send_text(hand_shake.to_string()).await {
+        tracing::error!(error = %e, "failed to send handshake");
+    }
 }
 
 async fn solve_message(message: String, message_channel: Arc<RTCDataChannel>) {
     if let Ok(response) = serde_json::from_str::<Ack>(&message) {
             if(response.r#type == "HandshakeAck") {
                 // 握手成功, 发送配置信息
-                println!("message通道握手成功");
+                info!("message通道握手成功");
                 IS_ACK.store(true, Ordering::SeqCst);
                 // UI配置
-                message_channel.send_text(configuration()).await.unwrap();
+                if let Err(e) = message_channel.send_text(configuration()).await {
+                    tracing::error!(error = %e, "failed to send configuration");
+                }
                 // 客户端ID
-                message_channel.send_text(client_id()).await.unwrap();
+                if let Err(e) = message_channel.send_text(client_id()).await {
+                    tracing::error!(error = %e, "failed to send client_id");
+                }
                 // 设备方向
-                message_channel.send_text(orientation()).await.unwrap();
+                if let Err(e) = message_channel.send_text(orientation()).await {
+                    tracing::error!(error = %e, "failed to send orientation");
+                }
                 // 触摸输入
-                message_channel.send_text(touch_input()).await.unwrap();
+                if let Err(e) = message_channel.send_text(touch_input()).await {
+                    tracing::error!(error = %e, "failed to send touch_input");
+                }
                 // 设备能力
-                message_channel.send_text(device_capability()).await.unwrap();
+                if let Err(e) = message_channel.send_text(device_capability()).await {
+                    tracing::error!(error = %e, "failed to send device_capability");
+                }
                 // 屏幕尺寸
-                message_channel.send_text(screen_size()).await.unwrap();
+                if let Err(e) = message_channel.send_text(screen_size()).await {
+                    tracing::error!(error = %e, "failed to send screen_size");
+                }
 
-                println!("message通道配置发送完成");
+                info!("message通道配置发送完成");
             }
     }
 }

@@ -69,5 +69,7 @@ pub async fn set_setting(Json(payload): Json<Setting>) {
 }
 
 pub async fn logout() {
-    db_delete_all().await.unwrap();
+    if let Err(e) = db_delete_all().await {
+        tracing::error!(error = %e, "failed to delete all db entries");
+    }
 }

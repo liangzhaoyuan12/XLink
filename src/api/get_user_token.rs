@@ -5,8 +5,8 @@ use chrono::Duration;
 // use anyhow::Ok;
 use serde::{Serialize, Deserialize};
 use reqwest::Client;
-use crate::db_select;
-use crate::db_insert;
+use crate::db::db_select::db_select;
+use crate::db::db_insert::db_insert;
 use anyhow::Result;
 use std::result::Result::{Ok,Err};
 use std::str::FromStr;
@@ -36,21 +36,23 @@ struct response{
     expires_in: i64,
 }
 use crate::api::get_code_challange::CodeChallenge;
+use crate::http_client::HTTP_CLIENT;
 pub async fn get_user_token() ->  Result<String> {
     {
         match db_select("user_token_not_after").await {
             Ok(time_value) => {
                 let now = Utc::now();
                 let user_token_not_after = time_value.value;
-                let user_token_not_after:DateTime<Utc> = DateTime::from_str(&user_token_not_after).unwrap();
+                let user_token_not_after:DateTime<Utc> = DateTime::from_str(&user_token_not_after)
+                    .expect("invalid datetime format for user_token_not_after");
 
                 if(now < user_token_not_after){
                     // 没过期
-                    let user_token_access_token = db_select("user_token_access_token").await.unwrap().value;
+                    let user_token_access_token = db_select("user_token_access_token").await?.value;
                     return Ok(user_token_access_token);
                 } else {
                     // 存放过期重新请求
-                    return Ok(refresh_token().await.unwrap());
+                    return Ok(refresh_token().await?);
                 }
             }
             Err(_) => {}
@@ -64,8 +66,8 @@ pub async fn get_user_token() ->  Result<String> {
         redirect_uri: "ms-xal-000000004c20a908://auth".to_string(),
         scope: "service::user.auth.xboxlive.com::MBI_SSL".to_string(),
     };
-    let encoded = serde_urlencoded::to_string(payload).unwrap();
-    let client = Client::new();
+    let encoded = serde_urlencoded::to_string(payload)?;
+    let client = HTTP_CLIENT.clone();
 
     let response = client.post("https://login.live.com/oauth20_token.srf")
         .header("Content-Type", "application/x-www-form-urlencoded")
@@ -107,9 +109,9 @@ async fn refresh_token() -> Result<String> {
         refresh_token: db_select("user_token_refresh_token").await?.value,
         scope: "service::user.auth.xboxlive.com::MBI_SSL".to_string()
     };
-    let encoded = serde_urlencoded::to_string(refresh_payload).unwrap();
+    let encoded = serde_urlencoded::to_string(refresh_payload)?;
 
-    let client = Client::new();
+    let client = HTTP_CLIENT.clone();
 
     let response = client.post("https://login.live.com/oauth20_token.srf")
         .header("Content-Type", "application/x-www-form-urlencoded")
@@ -120,7 +122,7 @@ async fn refresh_token() -> Result<String> {
     let response_text = response.text().await?;
     match response_code {
         200 => {
-            let response:response = serde_json::from_str(&response_text).unwrap();
+            let response:response = serde_json::from_str(&response_text)?;
             let user_token_expires_in = response.expires_in;
             let user_token_not_after = Utc::now() + Duration::seconds(user_token_expires_in);
             let user_token_not_after = user_token_not_after.to_rfc3339();

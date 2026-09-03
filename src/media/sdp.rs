@@ -2,6 +2,7 @@
 use anyhow::{anyhow, Result};
 use std::net::SocketAddr;
 use crate::web_rtc;
+use tracing::info;
 
 pub fn generate_sdp(mime_type: &str, payload_type: u8) -> Result<String> {
     let video_addr = web_rtc::video_addr;
@@ -73,7 +74,7 @@ pub fn generate_sdp(mime_type: &str, payload_type: u8) -> Result<String> {
 
         // 不支持的编码器
         _ => {
-            println!("⚠️ 不支持的编码格式: {}", mime_type);
+            info!("⚠️ 不支持的编码格式: {}", mime_type);
             return Err(anyhow!("⚠️ 不支持的编码格式: {}", mime_type));
         }
     };

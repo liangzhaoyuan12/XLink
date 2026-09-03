@@ -17,6 +17,7 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 use crate::web_rtc::off_line_time::get_off_line_time;
 use super::reverse::{get_x_reverse, get_y_reverse};
+use tracing::{info, error};
 
 // 必须持有手柄对象才可以获取事件
 static mut CONTROLLER_MAP: Lazy<HashMap<u32, GameController>> = Lazy::new(|| HashMap::new());
@@ -37,7 +38,7 @@ pub fn handle_controller_event() {
     // 更换成秒
     let offline_time = offline_time*60;
 
-    let sdl_context = sdl2::init().unwrap();
+    let sdl_context = sdl2::init().expect("failed to initialize SDL2");
     // 在windows的环境下, 需要新开窗口, 窗口聚焦在前才能检测到手柄
     // 在linux下不需要
     // let video_subsystem = sdl_context.video().unwrap();
@@ -49,9 +50,9 @@ pub fn handle_controller_event() {
     //     .unwrap();
 
 
-    let controller_subsystem = sdl_context.game_controller().unwrap();
+    let controller_subsystem = sdl_context.game_controller().expect("failed to get game controller subsystem");
     // 事件队列
-    let mut event_pump = sdl_context.event_pump().unwrap();
+    let mut event_pump = sdl_context.event_pump().expect("failed to get event pump");
     // 必须持有手柄对象才可以获取事件
 
     // 初始化共享时间戳
@@ -65,7 +66,7 @@ pub fn handle_controller_event() {
             if get_session_id_status() {
                 let time = time_for_async.lock().await;
                 if time.elapsed() > Duration::from_secs(offline_time) {
-                    println!("手柄长时间({}分钟)无事件, 结束串流", offline_time/60);
+                    info!("手柄长时间({}分钟)无事件, 结束串流", offline_time/60);
                     close().await;
                 }
             } else {
@@ -92,7 +93,9 @@ pub fn handle_controller_event() {
                     }
                     let tx = channel::CONNECT_STATUS_CHANNEL.0.clone();
                     GLOBAL_RUNTIME.spawn(async move {
-                        tx.send("controller connected".to_string()).await.unwrap();
+                        tx.send("controller connected".to_string()).await.unwrap_or_else(|e| {
+                            error!("failed to send controller connected: {}", e);
+                        });
                     });
                 }
                 // 手柄断开事件
@@ -102,7 +105,9 @@ pub fn handle_controller_event() {
                     }
                     let tx = channel::CONNECT_STATUS_CHANNEL.0.clone();
                     GLOBAL_RUNTIME.spawn(async move {
-                        tx.send("controller disconnected".to_string()).await.unwrap();
+                        tx.send("controller disconnected".to_string()).await.unwrap_or_else(|e| {
+                            error!("failed to send controller disconnected: {}", e);
+                        });
                     });
                 }
                 // 手柄摇杆事件
@@ -149,7 +154,7 @@ pub fn handle_controller_event() {
                             message = format!("triggerright = {}", value);
                         }
                     }
-                    tx.send(message).unwrap_or_else(|_| eprintln!("failed to send ControllerAxisMotion"));
+                    tx.send(message).unwrap_or_else(|_| error!("failed to send ControllerAxisMotion"));
                 }
                 // 手柄按钮按下事件
                 Event::ControllerButtonDown { timestamp, which, button } => {
@@ -214,7 +219,7 @@ pub fn handle_controller_event() {
                         }
                         _ => {}
                     }
-                    tx.send(message).unwrap_or_else(|_| eprintln!("failed to send ControllerButtonDown"));
+                    tx.send(message).unwrap_or_else(|_| error!("failed to send ControllerButtonDown"));
                 }
                 Event::ControllerButtonUp { timestamp, which, button } => {
                     let tx = channel::BUTTON_CHANNEL.0.clone();
@@ -278,7 +283,7 @@ pub fn handle_controller_event() {
                         }
                         _ => {}
                     }
-                    tx.send(message).unwrap_or_else(|_| eprintln!("failed to send ControllerButtonUp"));
+                    tx.send(message).unwrap_or_else(|_| error!("failed to send ControllerButtonUp"));
                 }
                 _ => {}
             }
@@ -290,7 +295,9 @@ pub fn handle_controller_event() {
 pub fn controller_rumble(low_frequency_rumble: u16, high_frequency_rumble: u16, duration_ms: u32) {
     for controller in unsafe {CONTROLLER_MAP.iter_mut()} {
         if(controller.1.has_rumble()) {
-            controller.1.set_rumble(low_frequency_rumble, high_frequency_rumble, duration_ms).unwrap();
+            controller.1.set_rumble(low_frequency_rumble, high_frequency_rumble, duration_ms).unwrap_or_else(|e| {
+                error!("failed to set rumble: {}", e);
+            });
         }
     }
 }
@@ -298,7 +305,9 @@ pub fn controller_rumble(low_frequency_rumble: u16, high_frequency_rumble: u16, 
 pub fn controller_rumble_trigger(left_rumble: u16, right_rumble: u16, duration_ms: u32) {
     for controller in unsafe {CONTROLLER_MAP.iter_mut()} {
         if(controller.1.has_rumble_triggers()) {
-            controller.1.set_rumble_triggers(left_rumble, right_rumble, duration_ms).unwrap();
+            controller.1.set_rumble_triggers(left_rumble, right_rumble, duration_ms).unwrap_or_else(|e| {
+                error!("failed to set rumble triggers: {}", e);
+            });
         }
     }
 }

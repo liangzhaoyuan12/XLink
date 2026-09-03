@@ -2,12 +2,11 @@ use axum::{ routing::{delete, get, post},  Router};
 use tower_http::services::{ServeDir, ServeFile};
 use crate::get_path::get_path;
 use tokio::net::TcpListener;
-use tower_http::trace::TraceLayer;
 use std::net::SocketAddr;
-use tower_http::trace::DefaultMakeSpan;
 use crate::web_api::web_socket::ws_handler;
 use super::sisu_login_url::{get_sisu_login_url, set_sisu_code_and_state};
 use super::stream_start_or_stop::{stream_start, stream_stop};
+use tracing::{info, error};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use tokio::signal;
 use super::setting::{get_setting, set_setting, logout};
@@ -26,7 +25,7 @@ pub async fn axum_init() {
 
     let static_path = get_path().join("static");
     if !static_path.exists() {
-        std::fs::create_dir_all(static_path.clone()).unwrap();
+        std::fs::create_dir_all(static_path.clone()).expect("failed to create static dir");
     }
 
     let static_service = Router::new()
@@ -44,17 +43,13 @@ pub async fn axum_init() {
         .route("/api/setting", get(get_setting).post(set_setting))
         .route("/api/logout", delete(logout))
         .route("/api/console", get(_get_console).post(_save_console))
-        .fallback_service(static_service)
-        .layer(
-            TraceLayer::new_for_http()
-                .make_span_with(DefaultMakeSpan::default().include_headers(true)),
-        );
+        .fallback_service(static_service);
     
     let addr = "0.0.0.0:3200";
-    println!("🚀 服务已启动：http://{}", addr);
+    info!("🚀 服务已启动：http://{}", addr);
 
-    let listener = TcpListener::bind(addr).await.unwrap();
-    tracing::debug!("listening on {}", listener.local_addr().unwrap());
+    let listener = TcpListener::bind(addr).await.expect("failed to bind TCP listener");
+    tracing::debug!("listening on {}", listener.local_addr().expect("failed to get local addr"));
 
     // 启动 Axum 服务，支持优雅关闭
     let server = axum::serve(
@@ -65,10 +60,10 @@ pub async fn axum_init() {
 
     // 等待服务器结束
     if let Err(e) = server.await {
-        eprintln!("服务器错误: {}", e);
+        error!("服务器错误: {}", e);
     }
     
-    println!("服务器已完全关闭");
+    info!("服务器已完全关闭");
 }
 
 // 处理关闭信号的异步函数
@@ -78,7 +73,7 @@ async fn shutdown_signal() {
         signal::ctrl_c()
             .await
             .expect("failed to install Ctrl+C handler");
-        println!("\n接收到 Ctrl+C，正在关闭服务器...");
+        info!("\n接收到 Ctrl+C，正在关闭服务器...");
     };
 
     // Unix 系统特有的信号处理
@@ -88,7 +83,7 @@ async fn shutdown_signal() {
             .expect("failed to install signal handler")
             .recv()
             .await;
-        println!("接收到 SIGTERM，正在关闭服务器...");
+        info!("接收到 SIGTERM，正在关闭服务器...");
     };
 
     // 非 Unix 系统，使用一个永远不会完成的任务
