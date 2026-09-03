@@ -4,8 +4,7 @@ use serde::{Deserialize};
 use crate::api::get_session_id::get_session_id;
 use crate::api::get_stream_token::get_stream_token;
 use webrtc::{ice_transport::ice_candidate::RTCIceCandidateInit};
-use anyhow::{Result,anyhow};
-use tracing::{debug, error, warn};
+use anyhow::{Result, anyhow};
 use webrtc::peer_connection::RTCPeerConnection;
 
 #[derive(Debug, Deserialize)]
@@ -20,7 +19,6 @@ struct IceCandidateInit {
 }
 
 pub async fn get_ice(peer_connection: &RTCPeerConnection) -> Result<()> {
-    tracing::debug!("get_ice: 开始获取远程 ICE candidates");
     let client = Client::new();
     let session_id = get_session_id(None).await?;
     let stream_token = get_stream_token().await?;
@@ -46,7 +44,7 @@ pub async fn get_ice(peer_connection: &RTCPeerConnection) -> Result<()> {
 
     let response: IceQueryResponse = serde_json::from_str(&response.text().await?)?;
     let exchange_response = response.exchangeResponse;
-    debug!(response = %exchange_response, "ICE exchange 响应");
+    println!("exchangeResponse: {}", exchange_response);
 
     let ice_candidates: Vec<IceCandidateInit> = serde_json::from_str(&exchange_response)?;
 
@@ -65,7 +63,7 @@ pub async fn get_ice(peer_connection: &RTCPeerConnection) -> Result<()> {
 
         // 跳过明显无效的 candidate
         if cleaned_candidate.len() < 20 {
-            warn!(candidate = %cleaned_candidate, "跳过无效 ICE candidate");
+            println!("跳过无效 candidate: {}", cleaned_candidate);
             continue;
         }
 
@@ -78,7 +76,7 @@ pub async fn get_ice(peer_connection: &RTCPeerConnection) -> Result<()> {
 
         // 安全添加 candidate
         if let Err(e) = peer_connection.add_ice_candidate(candidate).await {
-            error!(error = ?e, "添加 ICE candidate 失败");
+            println!("添加 candidate 失败: {:?}", e);
         }
     }
 

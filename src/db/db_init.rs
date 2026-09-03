@@ -4,13 +4,11 @@ use sqlx::{SqlitePool,sqlite::{SqlitePoolOptions, SqliteConnectOptions}};
 use crate::get_path::get_path;
 use std::sync::Arc;
 use tokio::sync::OnceCell;
-use tracing::info;
 
 
 static DB_POOL: OnceCell<Arc<SqlitePool>> = OnceCell::const_new();
 
 pub async fn db_init() -> Arc<SqlitePool>{
-    info!("db_init 入口");
     DB_POOL
             .get_or_init(|| async {
                 let db_path = get_path().join("data").join("app.db");
@@ -43,8 +41,6 @@ pub async fn db_init() -> Arc<SqlitePool>{
                 .execute(&pool)
                 .await
                 .expect("Failed to create table");
-
-                info!(path = %db_path.to_string_lossy(), "数据库初始化成功, 表创建完成");
 
                 return Arc::new(pool);
             })

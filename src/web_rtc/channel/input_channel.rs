@@ -8,7 +8,6 @@ use byteorder::{LittleEndian, ReadBytesExt};
 use std::io::Cursor;
 use bytes::Bytes;
 use crate::controller::channel::{AXIS_CHANNEL, BUTTON_CHANNEL};
-use tracing::{info, debug};
 use crate::controller::controller_event::{controller_rumble, controller_rumble_trigger};
 use super::message_channel::IS_ACK;
 use once_cell::sync::Lazy;
@@ -64,7 +63,6 @@ async fn send_client_metadata(input_channel: Arc<RTCDataChannel>, sequence: &mut
 }
 
 pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
-    info!("input_channel_init: 开始初始化 input 通道");
     let state = Arc::new(Mutex::new(GamepadState::default()));
     let sequence = Arc::new(Mutex::new(0u32));
 

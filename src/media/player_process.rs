@@ -9,7 +9,6 @@ use std::vec::Vec;
 use crate::GLOBAL_RUNTIME;
 use super::volume::get_volume;
 use std::process::Stdio;
-use tracing::{info, debug};
 
 static AUDIO_SDP_PATH: Lazy<PathBuf> = Lazy::new(|| {
     get_path().join("sdp").join("AudioSDP.sdp")
@@ -31,7 +30,6 @@ impl PlayerManager {
     }
 
     pub async fn play_sdp(&self, media_type: MediaType) -> Result<()> {
-        info!("player_process: 启动播放器");
         let path_str: String;
         let mut ffplay_args: Vec<String> = Vec::new();
 
@@ -70,7 +68,6 @@ impl PlayerManager {
     }
 
     pub async fn stop_all(&self) {
-        info!("player_process: 停止所有播放器");
         let mut list = self.processes.lock().unwrap();
         for child in &mut *list {
             let _ = child.kill();

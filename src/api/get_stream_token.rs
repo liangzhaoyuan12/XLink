@@ -9,7 +9,6 @@ use reqwest::Client;
 use crate::db::{db_select::db_select, db_insert::db_insert};
 use crate::api::get_xsts::get_xsts_stream_token;
 use serde_json::Value;
-use tracing::debug;
 
 /* payload的结构体 */
 #[derive(Serialize, Deserialize, Debug)]
@@ -57,7 +56,6 @@ struct Environment {
 }
 
 pub async fn get_stream_token() -> Result<String> {
-    tracing::debug!("get_stream_token: 开始获取串流令牌");
 
     {
         // 检查数据库中的stream_token是否存在且未过期
@@ -66,7 +64,6 @@ pub async fn get_stream_token() -> Result<String> {
             let now = Utc::now();
             if(now < expiry){
                 // 没过期，直接返回
-                tracing::debug!("get_stream_token: 缓存命中，token 未过期");
                 return Ok(db_select("stream_token").await.unwrap().value);
             }
         }
@@ -78,7 +75,8 @@ pub async fn get_stream_token() -> Result<String> {
     };
 
     let payload = serde_json::to_string(&payload).unwrap();
-    debug!(payload = %payload, len = payload.len(), "Stream token 请求 payload");
+    println!("get_stream_token payload: {}", payload);
+    println!("get_stream_token payload's length: {}", payload.len());
     
     let client = Client::new();
     let response = client.post("https://xhome.gssv-play-prod.xboxlive.com/v2/login/user")

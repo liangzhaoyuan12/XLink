@@ -3,7 +3,6 @@ use serde_json::json;
 use webrtc::data_channel::RTCDataChannel;
 use serde::{Deserialize, Serialize};
 use once_cell::sync::Lazy;
-use tracing::{info, debug};
 
 // 用以标志是否成功握手
 pub static IS_ACK: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
@@ -30,7 +29,7 @@ pub async fn message_channel_init(message_channel: Arc<RTCDataChannel>) {
             solve_message(message, channel).await; // 处理消息
         })
     }));
-    info!("message通道初始化结束");
+    println!("message通道初始化结束");
 }
 
 fn generate_message(content: &str, target: &str) -> String {
@@ -61,7 +60,7 @@ async fn solve_message(message: String, message_channel: Arc<RTCDataChannel>) {
     if let Ok(response) = serde_json::from_str::<Ack>(&message) {
             if(response.r#type == "HandshakeAck") {
                 // 握手成功, 发送配置信息
-                info!("message通道握手成功");
+                println!("message通道握手成功");
                 IS_ACK.store(true, Ordering::SeqCst);
                 // UI配置
                 message_channel.send_text(configuration()).await.unwrap();
@@ -76,7 +75,7 @@ async fn solve_message(message: String, message_channel: Arc<RTCDataChannel>) {
                 // 屏幕尺寸
                 message_channel.send_text(screen_size()).await.unwrap();
 
-                debug!("message通道配置发送完成");
+                println!("message通道配置发送完成");
             }
     }
 }

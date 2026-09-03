@@ -6,7 +6,6 @@ use tokio::time::{sleep, Duration};
 use crate::controller::channel::CONNECT_STATUS_CHANNEL;
 use once_cell::sync::Lazy;
 use std::sync::atomic::Ordering;
-use tracing::{info, debug};
 
 pub static CONTROL_CHANNEL_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
 
@@ -27,7 +26,7 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
         sleep(Duration::from_millis(500)).await;
     }
 
-    info!("message通道握手完成, 开始初始化control通道");
+    println!("message通道握手完成, 开始初始化control通道");
     let authorizationRequest = json!(
         {
             "message": "authorizationRequest",
@@ -52,16 +51,16 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
                     biased;
                     Some(status) = rx.recv() => {
                         if(status == "controller connected") {
-                            info!("线程通信: 收到手柄已连接");
+                            println!("线程通信: 收到手柄已连接");
                             control_channel.send_text(gamepad_connect()).await.unwrap();
                         } else if (status == "controller disconnected") {
-                            info!("线程通信: 收到手柄已断开");
+                            println!("线程通信: 收到手柄已断开");
                             control_channel.send_text(gamepad_disconnect()).await.unwrap();
                         }
                     }
                     _ = sleep(Duration::from_secs(1)) => {
                         if !channel_status.load(Ordering::SeqCst) {
-                            info!("control通道监听结束");
+                            println!("control通道监听监听结束");
                             break;
                         }
                     }
@@ -71,11 +70,10 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
     );
     // 接下来将在异步任务自动处理手柄状态的变更事件
 
-    info!("control通道初始化结束");
+    println!("control通道初始化结束");
 }
 
 fn gamepad_connect() -> String{
-    tracing::trace!("gamepad_connect: 构建手柄连接消息");
     let json = json!(
         {
             "message": "gamepadChanged",
@@ -86,7 +84,6 @@ fn gamepad_connect() -> String{
     return json;
 }
 fn gamepad_disconnect() -> String {
-    tracing::trace!("gamepad_disconnect: 构建手柄断开消息");
     let json = json!(
         {
             "message": "gamepadChanged",

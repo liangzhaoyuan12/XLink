@@ -5,13 +5,12 @@ use chrono::Duration;
 // use anyhow::Ok;
 use serde::{Serialize, Deserialize};
 use reqwest::Client;
-use crate::db::db_select::db_select;
-use crate::db::db_insert::db_insert;
+use crate::db_select;
+use crate::db_insert;
 use anyhow::Result;
 use std::result::Result::{Ok,Err};
 use std::str::FromStr;
 use chrono::{Utc,DateTime};
-use tracing::{info, debug, error};
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Payload{
@@ -38,7 +37,6 @@ struct response{
 }
 use crate::api::get_code_challange::CodeChallenge;
 pub async fn get_user_token() ->  Result<String> {
-    info!("get_user_token: entering");
     {
         match db_select("user_token_not_after").await {
             Ok(time_value) => {
@@ -48,19 +46,14 @@ pub async fn get_user_token() ->  Result<String> {
 
                 if(now < user_token_not_after){
                     // 没过期
-                    info!("get_user_token: cache hit, token not expired");
                     let user_token_access_token = db_select("user_token_access_token").await.unwrap().value;
-                    debug!(access_token = %user_token_access_token, "get_user_token: returning cached access_token");
                     return Ok(user_token_access_token);
                 } else {
                     // 存放过期重新请求
-                    info!("get_user_token: token expired, refreshing");
                     return Ok(refresh_token().await.unwrap());
                 }
             }
-            Err(_) => {
-                info!("get_user_token: no cached token_not_after, need to exchange code");
-            }
+            Err(_) => {}
         }
     }
     let payload = Payload{
@@ -95,11 +88,10 @@ pub async fn get_user_token() ->  Result<String> {
             db_insert("user_token_access_token", &user_token_access_token).await?;
             db_insert("user_token_refresh_token", &user_token_refresh_token).await?;
             db_insert("user_token_not_after", &user_token_not_after).await?;
-            info!(expires_in = user_token_expires_in, "get_user_token: code exchange succeeded, tokens stored");
+
             return Ok(user_token_access_token);
         }
         _ => {
-            error!(response_code, "get_user_token: code exchange failed");
             return Err(anyhow!("Failed to get user token. Response code: {}", response_code));
         }
     }
@@ -108,7 +100,6 @@ pub async fn get_user_token() ->  Result<String> {
 
 // 用于刷新用户token
 async fn refresh_token() -> Result<String> {
-    info!("refresh_token: refreshing user token");
 
     let refresh_payload = refresh_payload{
         client_id: "000000004c20a908".to_string(),
@@ -138,11 +129,10 @@ async fn refresh_token() -> Result<String> {
             db_insert("user_token_access_token", &user_token_access_token).await?;
             db_insert("user_token_refresh_token", &user_token_refresh_token).await?;
             db_insert("user_token_not_after", &user_token_not_after).await?;
-            info!(expires_in = user_token_expires_in, "refresh_token: refresh succeeded, tokens updated");
+
             return Ok(user_token_access_token);
         }
         _  => {
-            error!(response_code, "refresh_token: refresh failed");
             return Err(anyhow!("failed to refresh user_token, response code: {}",response_code));
         }
     }

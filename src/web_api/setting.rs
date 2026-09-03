@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use tracing::info;
 use crate::media::volume::{get_volume, set_volume};
 use crate::web_rtc::code_rate::{get_audio_code_rate, get_video_code_rate, set_audio_code_rate, set_video_code_rate};
 use crate::media::media_ctrl::{get_audio_available, get_video_available, set_audio_available, set_video_available};
@@ -33,7 +32,6 @@ struct TurnServer {
 }
 
 pub async fn get_setting() -> Json<Setting> { 
-    info!("get_setting 入口");
     let mut turn_server = TurnServer::default();
     if let Some(TurnServer) = TurnServerConfig::get().await {
         turn_server = TurnServer {
@@ -57,7 +55,6 @@ pub async fn get_setting() -> Json<Setting> {
 }
 
 pub async fn set_setting(Json(payload): Json<Setting>) {
-    info!(volume = payload.Volume, video_code_rate = payload.VideoCodeRate, audio_code_rate = payload.AudioCodeRate, "set_setting 入口");
     set_volume(payload.Volume).await;
     set_video_code_rate(payload.VideoCodeRate).await;
     set_audio_code_rate(payload.AudioCodeRate).await;
@@ -72,6 +69,5 @@ pub async fn set_setting(Json(payload): Json<Setting>) {
 }
 
 pub async fn logout() {
-    info!("logout 入口");
     db_delete_all().await.unwrap();
 }

@@ -5,7 +5,6 @@ use p256::NistP256;
 use url::Url;
 use crate::api::get_jwt::JWT_INSTANCE; // 假设这个实例是正确的
 use base64::{engine::general_purpose::STANDARD, Engine as _}; // 使用标准Base64编码
-use tracing::debug;
 
 // 获得Windows时间戳，单位为100纳秒
 fn get_windows_timestamp() -> u64 {
@@ -25,8 +24,6 @@ fn get_windows_timestamp() -> u64 {
  * @param {String} payload 请求体
  */
 pub fn get_signature(url: &str, authorization_token: &str, payload: &str) -> String {
-    tracing::trace!(url = %url, "get_signature: 生成签名");
-    debug!(url = %url, "get_signature: 开始生成签名");
     let timestamp = get_windows_timestamp();
     let url_parsed = Url::parse(url).unwrap();
     let path_and_query = url_parsed.path();

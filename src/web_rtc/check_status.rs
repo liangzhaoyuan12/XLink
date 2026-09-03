@@ -1,5 +1,4 @@
 // 检查会话状态
-use tracing::{info, debug};
 use webrtc::peer_connection::RTCPeerConnection;
 use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
 use std::sync::{atomic::AtomicBool, Arc, Mutex};
@@ -14,37 +13,37 @@ pub async fn check_status(peer_connection: &RTCPeerConnection) {
     let status = Arc::new(Mutex::new(false));
     let status_clone = status.clone();
     peer_connection.on_peer_connection_state_change(Box::new(move |state| {
-        debug!("🔍 PeerConnection 状态变化: {:?}", state);
+        println!("🔍 PeerConnection 状态变化: {:?}", state);
         match state {
             RTCPeerConnectionState::Closed => {
-                info!("🚪 连接已关闭");
+                println!("🚪 连接已关闭");
             }
             RTCPeerConnectionState::Disconnected => {
-                info!("🔌 连接断开");
+                println!("🔌 连接断开");
                 PEER_CONNECTION_STATUS.store(false, Ordering::SeqCst);
             }
             RTCPeerConnectionState::Failed => {
-                info!("❌ 连接失败");
+                println!("❌ 连接失败");
             }
             RTCPeerConnectionState::Connected => {
-                info!("🔗 连接成功");
+                println!("🔗 连接成功");
                 *status_clone.lock().unwrap() = true;
             }
             RTCPeerConnectionState::Connecting => {
-                info!("🔄 连接中");
+                println!("🔄 连接中");
             }
             RTCPeerConnectionState::New => {
-                info!("🔄 初始化中");
+                println!("🔄 初始化中");
             }
             RTCPeerConnectionState::Unspecified => {
-                info!("🔄 未定义状态");
+                println!("🔄 未定义状态");
             }
         }
         return Box::pin(async {});
     }));
     loop {
         if(*status.lock().unwrap()){
-            info!("🔗 连接成功");
+            println!("🔗 连接成功");
             break;
         }
         // 避免异步阻塞
