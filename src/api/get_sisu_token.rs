@@ -35,14 +35,14 @@ struct ProofKey {
 /* 接收结构体 */
 #[derive(Debug, Serialize, Deserialize)]
 struct XboxAuthResponse {
-    DeviceToken: String,
+    DeviceToken: Option<String>,
     TitleToken: TitleToken,
     UserToken: UserToken,
     AuthorizationToken: AuthorizationToken,
-    WebPage: String,
-    Sandbox: String,
-    UseModernGamertag: bool,
-    Flow: String,
+    WebPage: Option<String>,
+    Sandbox: Option<String>,
+    UseModernGamertag: Option<bool>,
+    Flow: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -149,9 +149,8 @@ pub async fn get_sisu_device_token() -> Result<String> {
         info!("get_sisu_device_token: cache hit");
         return Ok(sisu_device_token.value);
     } else {
-        info!("get_sisu_device_token: cache miss, fetching new tokens");
-        get_sisu_and_title_token().await.unwrap();
-        return Ok(db_select("sisu_device_token").await.unwrap().value);
+        info!("get_sisu_device_token: no sisu_device_token, falling back to device_token");
+        return Ok(db_select("device_token").await?.value);
     }
 }
 pub async fn get_sisu_user_token() -> Result<String> {
@@ -212,7 +211,7 @@ async fn get_sisu_and_title_token() -> Result<()> {
             db_insert("title_token_not_after", &response_structure.TitleToken.NotAfter).await.unwrap();
             db_insert("sisu_token", &response_structure.AuthorizationToken.Token).await.unwrap();
             db_insert("sisu_token_not_after", &response_structure.AuthorizationToken.NotAfter).await.unwrap();
-            db_insert("sisu_device_token", &response_structure.DeviceToken).await.unwrap();
+            if let Some(ref dt) = response_structure.DeviceToken { db_insert("sisu_device_token", dt).await.unwrap(); }
             db_insert("sisu_user_token", &response_structure.UserToken.Token).await.unwrap();
             db_insert("sisu_user_token_not_after", &response_structure.UserToken.NotAfter).await.unwrap();
             info!("get_sisu_and_title_token: succeeded, all tokens stored");

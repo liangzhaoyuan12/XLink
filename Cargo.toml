@@ -1,38 +1,59 @@
 [package]
-name = "XLink"
+name = "xlink"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
+authors = ["liangzhaoyuan12<liangzhaoyuan12@outlook.com>"]
 
 [dependencies]
+# 加密/JWT
 jsonwebtoken = "9.3.1"
 rustls = {version = "0.23.31", features = ["ring"]}
-p256 = { version = "0.13", features = ["ecdsa", "jwk", "pkcs8"] }
-serde = { version = "1.0", features = ["derive"] }
+p256 = { version = "0.13", features = ["ecdsa", "jwk", "pkcs8"]}
 base64 = "0.22.1"
 rand = "0.8.5"
 ecdsa = "0.16.9"
-url = "2.4.1"
-tokio = {version = "1.47.1", features = ["full"]}
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-serde_json = "1.0.143"
-uuid = { version = "1.18.0", features = ["v4"] }
 sha2 = "0.10.0"
-chrono = "0.4.41"
+
+# 异步/网络
+tokio = {version = "1.47.1", features = ["full"]}
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"]}
+url = "2.4.1"
+anyhow = "1.0.99"
+
+# 序列化
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0.143"
+serde_urlencoded = "0.7.1"
+
+# Web 框架
 axum = {version = "0.8.4", features = ["ws"]}
 tower-http = { version = "0.6.6", features = ["full"]}
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+axum-extra = {version = "0.10.1", features = ["typed-header"]}
+headers = "0.4"
+bytes = "1.10.1"
+
+# WebSocket
 tokio-tungstenite = "0.27.0"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-headers = "0.4"
-axum-extra = {version = "0.10.1", features = ["typed-header"]}
-bytes = "1.10.1"
-once_cell = "1.21.3"
-sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite"] }
-anyhow = "1.0.99"
-serde_urlencoded = "0.7.1"
-webrtc = "0.13.0"
-sdl2 = {version = "0.38.0", features = ["bundled", "static-link"]}
-byteorder = "1.5.0"
-webrtc-util = "0.11.0"
+
+# 日志
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-journald = "0.3.2"
+once_cell = "1.21.3"
+
+# 数据库
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite"] }
+
+# WebRTC
+webrtc = "0.13.0"
+webrtc-util = "0.11.0"
+
+# SDL2 手柄
+sdl2 = {version = "0.38.0", features = ["bundled", "static-link"]}
+
+# 媒体/编解码
+byteorder = "1.5.0"
+uuid = { version = "1.18.0", features = ["v4"] }
+chrono = "0.4.41"

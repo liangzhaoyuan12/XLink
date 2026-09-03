@@ -3,44 +3,6 @@
 version = 4
 
 [[package]]
-name = "XLink"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "axum-extra",
- "base64",
- "byteorder",
- "bytes",
- "chrono",
- "ecdsa",
- "futures-util",
- "headers",
- "jsonwebtoken",
- "once_cell",
- "p256",
- "rand 0.8.5",
- "reqwest",
- "rustls",
- "sdl2",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "sha2",
- "sqlx",
- "tokio",
- "tokio-tungstenite 0.27.0",
- "tower-http",
- "tracing",
- "tracing-journald",
- "tracing-subscriber",
- "url",
- "uuid",
- "webrtc",
- "webrtc-util",
-]
-
-[[package]]
 name = "addr2line"
 version = "0.24.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4053,6 +4015,44 @@ dependencies = [
  "rusticata-macros",
  "thiserror 1.0.69",
  "time",
+]
+
+[[package]]
+name = "xlink"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "axum-extra",
+ "base64",
+ "byteorder",
+ "bytes",
+ "chrono",
+ "ecdsa",
+ "futures-util",
+ "headers",
+ "jsonwebtoken",
+ "once_cell",
+ "p256",
+ "rand 0.8.5",
+ "reqwest",
+ "rustls",
+ "sdl2",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "sha2",
+ "sqlx",
+ "tokio",
+ "tokio-tungstenite 0.27.0",
+ "tower-http",
+ "tracing",
+ "tracing-journald",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "webrtc",
+ "webrtc-util",
 ]
 
 [[package]]
