@@ -7,22 +7,11 @@ use crate::web_api::web_socket::ws_handler;
 use super::sisu_login_url::{get_sisu_login_url, set_sisu_code_and_state};
 use super::stream_start_or_stop::{stream_start, stream_stop};
 use tracing::{info, error};
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use tokio::signal;
 use super::setting::{get_setting, set_setting, logout};
 use super::console::{_get_console, _save_console};
 
 pub async fn axum_init() {
-    // 初始化日志
-    tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-                format!("{}=debug,tower_http=debug", env!("CARGO_CRATE_NAME")).into()
-            }),
-        )
-        .with(tracing_subscriber::fmt::layer())
-        .init();
-
     let static_path = get_path().join("static");
     if !static_path.exists() {
         std::fs::create_dir_all(static_path.clone()).expect("failed to create static dir");
