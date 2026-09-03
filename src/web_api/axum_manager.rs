@@ -9,6 +9,7 @@ use super::sisu_login_url::{get_sisu_login_url, set_sisu_code_and_state};
 use super::stream_start_or_stop::{stream_start, stream_stop};
 use super::setting::{get_setting, set_setting, logout};
 use super::console::{_get_console, _save_console};
+use super::auth_callback::auth_callback;
 use tracing::{info, error, debug};
 
 pub async fn axum_init(shutdown_rx: tokio::sync::oneshot::Receiver<()>) {
@@ -31,6 +32,7 @@ pub async fn axum_init(shutdown_rx: tokio::sync::oneshot::Receiver<()>) {
         .route("/api/setting", get(get_setting).post(set_setting))
         .route("/api/logout", delete(logout))
         .route("/api/console", get(_get_console).post(_save_console))
+        .route("/api/auth-callback", get(auth_callback))
         .fallback_service(static_service)
         .layer(
             TraceLayer::new_for_http()

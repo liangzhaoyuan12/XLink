@@ -5,12 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>微软账号登录</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -20,702 +15,143 @@
       align-items: center;
       padding: 20px;
     }
-    
     .login-container {
       background: white;
-      border-radius: 12px;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
-      padding: 40px;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+      padding: 50px 40px;
       width: 100%;
-      max-width: 500px;
+      max-width: 440px;
       text-align: center;
-      transition: transform 0.3s ease;
     }
-    
-    .login-container:hover {
-      transform: translateY(-5px);
-    }
-    
-    h2 {
-      color: #333;
-      margin-bottom: 30px;
-      font-size: 28px;
-      font-weight: 600;
-    }
-    
     .logo {
-      width: 80px;
-      height: 80px;
-      margin: 0 auto 20px;
+      width: 80px; height: 80px;
+      margin: 0 auto 24px;
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: white;
-      font-size: 36px;
-      font-weight: bold;
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-size: 36px; font-weight: bold;
+      box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
     }
-    
+    h2 { color: #333; margin-bottom: 12px; font-size: 26px; font-weight: 600; }
+    .subtitle { color: #888; margin-bottom: 35px; font-size: 14px; line-height: 1.6; }
+
     .login-btn {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-      border: none;
-      padding: 15px 30px;
-      font-size: 18px;
-      border-radius: 50px;
-      cursor: pointer;
+      color: white; border: none;
+      padding: 16px 32px; font-size: 18px; border-radius: 50px;
+      cursor: pointer; width: 100%; font-weight: 600; letter-spacing: 0.5px;
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.35);
       transition: all 0.3s ease;
-      width: 100%;
-      font-weight: 600;
-      letter-spacing: 0.5px;
-      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-      position: relative;
-      overflow: hidden;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
     }
-    
     .login-btn:hover:not(:disabled) {
       transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+      box-shadow: 0 8px 25px rgba(102, 126, 234, 0.45);
     }
-    
-    .login-btn:active:not(:disabled) {
-      transform: translateY(0);
-    }
-    
-    .login-btn:disabled {
-      opacity: 0.7;
-      cursor: not-allowed;
-    }
+    .login-btn:active:not(:disabled) { transform: translateY(0); }
+    .login-btn:disabled { opacity: 0.7; cursor: not-allowed; }
 
     .btn-spinner {
-      display: none;
-      width: 18px;
-      height: 18px;
-      border: 2px solid rgba(255,255,255,0.3);
-      border-top-color: white;
-      border-radius: 50%;
-      animation: spin 0.6s linear infinite;
-      margin-right: 10px;
-      vertical-align: middle;
+      display: none; width: 20px; height: 20px;
+      border: 2.5px solid rgba(255,255,255,0.3); border-top-color: white;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
     }
-    
-    .btn-spinner.active {
-      display: inline-block;
-    }
-    
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
+    .btn-spinner.active { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     .status-bar {
-      display: none;
-      background: #e8f4fd;
-      border: 1px solid #b8daff;
-      border-radius: 8px;
-      padding: 12px 16px;
-      margin-top: 16px;
-      text-align: center;
-      color: #004085;
-      font-size: 14px;
+      display: none; border-radius: 10px;
+      padding: 14px 18px; margin-top: 20px;
+      text-align: center; font-size: 14px;
+      animation: fadeIn 0.3s ease;
     }
-    
-    .status-bar.active {
-      display: block;
-    }
-    
-    .status-bar.success {
-      background: #d4edda;
-      border-color: #c3e6cb;
-      color: #155724;
-    }
-    
-    .status-bar.error {
-      background: #f8d7da;
-      border-color: #f5c6cb;
-      color: #721c24;
-    }
-    
-    .status-dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #007bff;
-      margin-right: 8px;
-      animation: pulse 1.5s infinite;
-    }
-    
-    .status-dot.success {
-      background: #28a745;
-      animation: none;
-    }
-    
-    .status-dot.error {
-      background: #dc3545;
-      animation: none;
-    }
-    
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
-    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+    .status-bar.active { display: block; }
+    .status-bar.info { background: #e8f4fd; border: 1px solid #b8daff; color: #004085; }
+    .status-bar.success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+    .status-bar.error { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
 
-    .divider {
-      margin: 30px 0;
-      position: relative;
-      height: 1px;
-      background-color: #eee;
+    .steps {
+      margin-top: 35px; text-align: left;
+      background: #f8f9fa; border-radius: 10px; padding: 20px 24px;
     }
-    
-    .divider::after {
-      content: '或';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      background: white;
-      padding: 0 15px;
-      color: #999;
-      font-size: 14px;
-    }
-    
-    h3 {
-      color: #333;
-      margin-bottom: 20px;
-      font-size: 20px;
-      font-weight: 500;
-    }
-    
-    .input-group {
-      margin-bottom: 20px;
-    }
-    
-    #manualUrl {
-      width: 100%;
-      padding: 15px;
-      border: 2px solid #eee;
-      border-radius: 8px;
-      font-size: 16px;
-      transition: border-color 0.3s ease;
-      outline: none;
-    }
-    
-    #manualUrl:focus {
-      border-color: #667eea;
-      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    }
-    
-    .confirm-btn {
-      background: #4CAF50;
-      color: white;
-      border: none;
-      padding: 15px 30px;
-      font-size: 16px;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.3s ease;
-      width: 100%;
-      font-weight: 600;
-    }
-    
-    .confirm-btn:hover {
-      background: #45a049;
-      transform: translateY(-2px);
-      box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
-    }
-    
-    .instructions {
-      background: #f8f9fa;
-      border-radius: 8px;
-      padding: 20px;
-      margin-top: 30px;
-      text-align: left;
-    }
-    
-    .instructions h4 {
-      color: #333;
-      margin-bottom: 10px;
-      font-size: 16px;
-    }
-    
-    .instructions ol {
-      padding-left: 20px;
-    }
-    
-    .instructions li {
-      margin-bottom: 8px;
-      color: #666;
-      font-size: 14px;
-      line-height: 1.5;
-    }
+    .steps h4 { color: #333; margin-bottom: 12px; font-size: 14px; }
+    .steps ol { padding-left: 20px; }
+    .steps li { margin-bottom: 8px; color: #666; font-size: 13px; line-height: 1.6; }
+    .steps code { background: #e9ecef; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
 
-    .ifr-login-btn {
-      display: block;
-      width: 100%;
-      margin-top: 8px;
-      background: #6c757d;
-      color: white;
-      border: none;
-      padding: 12px 20px;
-      font-size: 14px;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    
-    .ifr-login-btn:hover {
-      background: #5a6268;
-    }
-    
-    .footer {
-      margin-top: 30px;
-      color: #999;
-      font-size: 12px;
-    }
-
-    /* 内嵌窗口覆盖层 */
-    .iframe-overlay {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.7);
-      z-index: 1000;
-      justify-content: center;
-      align-items: center;
-      flex-direction: column;
-    }
-    
-    .iframe-overlay.active {
-      display: flex;
-    }
-    
-    .iframe-wrapper {
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
-      width: 90%;
-      max-width: 550px;
-      height: 85vh;
-      max-height: 700px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    
-    .iframe-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 20px;
-      background: linear-gradient(to right, #667eea, #764ba2);
-      color: white;
-      font-weight: 600;
-      font-size: 15px;
-    }
-    
-    #iframeStatusDot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #ffd700;
-      margin-right: 8px;
-      animation: pulse 1.5s infinite;
-    }
-    
-    #iframeStatusDot.success {
-      background: #4CAF50;
-      animation: none;
-    }
-    
-    #iframeStatusDot.error {
-      background: #f72585;
-      animation: none;
-    }
-    
-    .iframe-close-btn {
-      background: rgba(255,255,255,0.2);
-      border: none;
-      color: white;
-      font-size: 20px;
-      cursor: pointer;
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.2s;
-    }
-    
-    .iframe-close-btn:hover {
-      background: rgba(255,255,255,0.35);
-    }
-    
-    #loginFrame {
-      flex: 1;
-      border: none;
-      width: 100%;
-    }
-    
-    .cancel-auto-btn {
-      background: #e0e0e0;
-      color: #333;
-      border: none;
-      padding: 10px 20px;
-      font-size: 14px;
-      border-radius: 6px;
-      cursor: pointer;
-      margin-top: 10px;
-      transition: all 0.2s;
-    }
-    
-    .cancel-auto-btn:hover {
-      background: #ccc;
-    }
+    .footer { margin-top: 30px; color: #bbb; font-size: 12px; }
   </style>
 </head>
 <body>
-  <div class="login-container" id="mainContainer">
+  <div class="login-container">
     <div class="logo">MS</div>
     <h2>微软账号登录</h2>
-    
-    <!-- 弹窗模式（推荐，不受 X-Frame-Options 限制） -->
-    <button id="popupLoginBtn" class="login-btn">
-      <span class="btn-spinner" id="popupSpinner"></span>
-      弹窗自动登录（推荐）
+    <p class="subtitle">登录后即可访问 Xbox 串流功能</p>
+
+    <button id="loginBtn" class="login-btn">
+      <span class="btn-spinner" id="spinner"></span>
+      <span id="btnText">一键登录微软账号</span>
     </button>
-    <div class="status-bar" id="popupStatus">
-      <span class="status-dot" id="popupStatusDot"></span>
-      <span id="popupStatusText"></span>
+
+    <div class="status-bar" id="statusBar">
+      <span id="statusText"></span>
     </div>
 
-    <!-- 内嵌窗口模式（可能被 X-Frame-Options 阻止） -->
-    <button id="iframeLoginBtn" class="ifr-login-btn">内嵌窗口登录</button>
-    
-    <div class="divider"></div>
-    
-    <h3>手动输入跳转地址</h3>
-    <div class="input-group">
-      <input type="text" id="manualUrl" placeholder="请输入 ms-xal- 开头的跳转地址">
-    </div>
-    <button id="confirmBtn" class="confirm-btn">确定</button>
-    
-    <div class="instructions">
-      <h4>使用说明：</h4>
+    <div class="steps">
+      <h4>登录流程</h4>
       <ol>
-        <li><b>推荐使用"弹窗自动登录"：</b>点击后在新窗口中完成微软账号登录，登录成功后自动识别跳转地址并完成认证</li>
-        <li><b>如果弹窗被浏览器拦截：</b>请尝试"内嵌窗口登录"，或允许本站弹出窗口后重试</li>
-        <li><b>手动输入：</b>如果自动模式均失败，可手动粘贴跳转地址（<code>ms-xal-</code> 开头）到输入框</li>
+        <li>点击上方按钮，自动跳转到微软登录页面</li>
+        <li>在微软页面完成账号密码输入</li>
+        <li>登录成功后 <b>自动跳转回本页</b>，无需手动操作</li>
       </ol>
     </div>
-    
-    <div class="footer">
-      Microsoft Account Login Service
-    </div>
-  </div>
 
-  <!-- 内嵌窗口覆盖层 -->
-  <div class="iframe-overlay" id="iframeOverlay">
-    <div class="iframe-wrapper">
-      <div class="iframe-header">
-        <div>
-          <span class="status-dot" id="iframeStatusDot"></span>
-          <span id="iframeStatusText">等待登录...</span>
-        </div>
-        <button class="iframe-close-btn" id="closeIframeBtn" title="关闭">&times;</button>
-      </div>
-      <iframe id="loginFrame" sandbox="allow-forms allow-scripts allow-same-origin allow-popups"></iframe>
-    </div>
-    <button class="cancel-auto-btn" id="cancelAutoBtn">关闭内嵌登录窗口</button>
+    <div class="footer">Microsoft Account Login Service</div>
   </div>
 
   <script>
-    // ============ 通用工具函数 ============
-    function extractParams(urlStr) {
-      try {
-        const parsable = urlStr.replace(/^ms-xal-[^:]+/, 'https');
-        const url = new URL(parsable);
-        let code = url.searchParams.get("code");
-        let state = url.searchParams.get("state");
-        if (!code || !state) return null;
-        return { code: decodeURIComponent(code), state: decodeURIComponent(state) };
-      } catch(e) {
-        return null;
-      }
-    }
-
-    async function submitCodeAndState(code, state) {
-      const response = await fetch('/api/set_sisu_code_and_state', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, state })
-      });
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    function redirectToHome() {
-      window.location.href = '/';
-    }
-
-    // ============ 弹窗模式 ============
-    let popupRef = null;
-    let popupTimer = null;
-
-    function setPopupStatus(type, text) {
-      const bar = document.getElementById('popupStatus');
-      const dot = document.getElementById('popupStatusDot');
-      const msg = document.getElementById('popupStatusText');
-      bar.className = 'status-bar active';
-      dot.className = 'status-dot';
-      if (type === 'success') {
-        bar.classList.add('success');
-        dot.classList.add('success');
-      } else if (type === 'error') {
-        bar.classList.add('error');
-        dot.classList.add('error');
-      }
+    function setStatus(type, text) {
+      const bar = document.getElementById('statusBar');
+      const msg = document.getElementById('statusText');
+      bar.className = 'status-bar active ' + type;
       msg.textContent = text;
     }
 
-    function startPopupPolling(popup) {
-      popupTimer = setInterval(() => {
-        if (popup.closed) {
-          clearInterval(popupTimer);
-          popupTimer = null;
-          if (document.getElementById('popupStatusText').textContent.indexOf('正在登录') !== -1 ||
-              document.getElementById('popupStatusText').textContent.indexOf('等待') !== -1) {
-            setPopupStatus('error', '登录窗口已关闭，请重试或使用手动输入');
-            resetPopupBtn();
-          }
-          return;
-        }
+    document.getElementById('loginBtn').onclick = async () => {
+      const btn = document.getElementById('loginBtn');
+      const spinner = document.getElementById('spinner');
+      const btnText = document.getElementById('btnText');
 
-        try {
-          const url = popup.location.href;
-          if (url && url.startsWith('ms-xal-')) {
-            clearInterval(popupTimer);
-            popupTimer = null;
-            console.log('弹窗模式检测到跳转地址:', url);
-            
-            const params = extractParams(url);
-            if (params) {
-              setPopupStatus('success', '登录成功！正在完成认证...');
-              popup.close();
-              submitCodeAndState(params.code, params.state)
-                .then(() => {
-                  console.log('已发送 code 和 state 到后端');
-                  setTimeout(redirectToHome, 600);
-                })
-                .catch(err => {
-                  console.error('提交失败:', err);
-                  setPopupStatus('error', '提交失败，请尝试手动输入');
-                  resetPopupBtn();
-                });
-            } else {
-              setPopupStatus('error', '未能解析跳转地址，请使用手动输入');
-              resetPopupBtn();
-            }
-          }
-        } catch(e) {
-          // 跨域访问 login.live.com 抛出 SecurityError，正常情况
-        }
-      }, 300);
-
-      // 5分钟超时
-      setTimeout(() => {
-        if (popupTimer) {
-          clearInterval(popupTimer);
-          popupTimer = null;
-          const text = document.getElementById('popupStatusText').textContent;
-          if (text.indexOf('成功') === -1 && text.indexOf('失败') === -1) {
-            setPopupStatus('error', '登录超时，请重试或使用手动输入');
-            if (popup && !popup.closed) popup.close();
-            resetPopupBtn();
-          }
-        }
-      }, 300000);
-    }
-
-    function resetPopupBtn() {
-      const btn = document.getElementById('popupLoginBtn');
-      btn.disabled = false;
-      document.getElementById('popupSpinner').classList.remove('active');
-    }
-
-    document.getElementById('popupLoginBtn').onclick = async () => {
-      const btn = document.getElementById('popupLoginBtn');
       btn.disabled = true;
-      document.getElementById('popupSpinner').classList.add('active');
-      setPopupStatus('', '正在获取登录链接...');
+      spinner.classList.add('active');
+      btnText.textContent = '正在获取登录链接...';
+      setStatus('info', '正在连接微软认证服务...');
 
       try {
         const response = await fetch('/api/get_sisu_login_url');
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
-        
-        setPopupStatus('', '请在弹窗中完成微软账号登录...');
 
-        // 打开弹窗
-        const width = 500;
-        const height = 650;
-        const left = (screen.width - width) / 2;
-        const top = (screen.height - height) / 2;
-        const features = `width=${width},height=${height},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no`;
-        
-        popupRef = window.open(data.url, 'msLoginPopup', features);
-        
-        if (!popupRef) {
-          // 弹窗被拦截
-          setPopupStatus('error', '弹窗被浏览器拦截，请允许本站弹出窗口后重试，或使用"内嵌窗口登录"');
-          resetPopupBtn();
-          return;
-        }
-        
-        // 尝试聚焦弹窗
-        popupRef.focus();
-        startPopupPolling(popupRef);
+        btnText.textContent = '正在跳转到微软登录...';
+        setStatus('info', '即将跳转到微软登录页面，请在微软页面完成登录...');
+
+        // 直接在当前页面跳转到微软登录 URL
+        // 微软登录完成后会自动跳转到 /api/auth-callback
+        // 后端会自动截取 code 和 state 并保存
+        setTimeout(() => {
+          window.location.href = data.url;
+        }, 500);
+
       } catch (error) {
         console.error('获取登录链接失败:', error);
-        setPopupStatus('error', '获取登录链接失败，请检查网络');
-        resetPopupBtn();
+        setStatus('error', '获取登录链接失败，请检查网络连接后重试');
+        btn.disabled = false;
+        spinner.classList.remove('active');
+        btnText.textContent = '一键登录微软账号';
       }
     };
-
-    // ============ 内嵌窗口模式（iframe） ============
-    let iframePollTimer = null;
-
-    function stopIframePolling() {
-      if (iframePollTimer) {
-        clearInterval(iframePollTimer);
-        iframePollTimer = null;
-      }
-    }
-
-    function setIframeStatus(type, text) {
-      const dot = document.getElementById('iframeStatusDot');
-      const msg = document.getElementById('iframeStatusText');
-      dot.className = 'status-dot';
-      if (type === 'success') dot.classList.add('success');
-      if (type === 'error') dot.classList.add('error');
-      msg.textContent = text;
-    }
-
-    function startIframePolling() {
-      const iframe = document.getElementById('loginFrame');
-      iframePollTimer = setInterval(() => {
-        try {
-          const url = iframe.contentWindow.location.href;
-          if (url && url.startsWith('ms-xal-')) {
-            stopIframePolling();
-            console.log('内嵌模式检测到跳转地址:', url);
-            
-            const params = extractParams(url);
-            if (params) {
-              setIframeStatus('success', '登录成功！正在完成认证...');
-              submitCodeAndState(params.code, params.state)
-                .then(() => {
-                  console.log('已发送 code 和 state 到后端');
-                  setTimeout(() => {
-                    closeIframe();
-                    redirectToHome();
-                  }, 600);
-                })
-                .catch(err => {
-                  console.error('提交失败:', err);
-                  setIframeStatus('error', '提交失败，请尝试手动输入');
-                });
-            } else {
-              setIframeStatus('error', '未能解析跳转地址，请使用手动输入');
-            }
-          }
-        } catch(e) {
-          // 跨域或无法访问，正常情况
-        }
-      }, 300);
-
-      // 5分钟超时
-      setTimeout(() => {
-        if (iframePollTimer) {
-          stopIframePolling();
-          const text = document.getElementById('iframeStatusText').textContent;
-          if (text.indexOf('成功') === -1 && text.indexOf('失败') === -1) {
-            setIframeStatus('error', '登录超时，可能是 X-Frame-Options 阻止了内嵌窗口加载，请使用弹窗模式或手动输入');
-          }
-        }
-      }, 300000);
-    }
-
-    function openIframe(loginUrl) {
-      document.getElementById('iframeOverlay').classList.add('active');
-      document.getElementById('loginFrame').src = loginUrl;
-      document.getElementById('iframeStatusDot').className = 'status-dot';
-      document.getElementById('iframeStatusText').textContent = '等待登录...';
-      startIframePolling();
-    }
-
-    function closeIframe() {
-      stopIframePolling();
-      document.getElementById('iframeOverlay').classList.remove('active');
-      document.getElementById('loginFrame').src = 'about:blank';
-    }
-
-    document.getElementById('iframeLoginBtn').onclick = async () => {
-      document.getElementById('iframeLoginBtn').disabled = true;
-      document.getElementById('iframeLoginBtn').textContent = '正在获取登录链接...';
-      
-      try {
-        const response = await fetch('/api/get_sisu_login_url');
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        const data = await response.json();
-        
-        openIframe(data.url);
-      } catch (error) {
-        console.error('获取登录链接失败:', error);
-        alert('获取登录链接失败，请检查网络连接后重试');
-      } finally {
-        document.getElementById('iframeLoginBtn').disabled = false;
-        document.getElementById('iframeLoginBtn').textContent = '内嵌窗口登录';
-      }
-    };
-
-    document.getElementById('closeIframeBtn').onclick = closeIframe;
-    document.getElementById('cancelAutoBtn').onclick = closeIframe;
-
-    // ============ 手动输入模式 ============
-    document.getElementById('confirmBtn').onclick = async () => {
-      const input = document.getElementById('manualUrl').value.trim();
-      if (!input) {
-        alert('请输入跳转地址');
-        return;
-      }
-      
-      const params = extractParams(input);
-      if (!params) {
-        alert('解析失败，请检查输入格式是否正确！\n格式示例: ms-xal-000000004c20a908://auth/?code=...&state=...');
-        return;
-      }
-
-      try {
-        await submitCodeAndState(params.code, params.state);
-        console.log('手动解析成功，已发送 code 和 state');
-        redirectToHome();
-      } catch (err) {
-        alert('提交失败，请重试');
-        console.error('提交失败:', err);
-      }
-    };
-
-    // 手动输入支持 Enter 键提交
-    document.getElementById('manualUrl').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        document.getElementById('confirmBtn').click();
-      }
-    });
   </script>
 </body>
 </html>
