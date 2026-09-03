@@ -8,6 +8,7 @@ use crate::api::{get_sisu_token::{get_sisu_device_token, get_sisu_user_token, ge
 use anyhow::{Result,anyhow};
 use serde_json;
 use chrono::{DateTime, Utc};
+use tracing::debug;
 use std::str::FromStr;
 
 /* 发送json结构体 */
@@ -50,6 +51,7 @@ pub struct xsts_web_token{
 
 /* 网络获取token */
 pub async fn get_xsts_web_token() -> Result<xsts_web_token> {
+    tracing::debug!("get_xsts_web_token: 开始获取 XSTS web token");
 
     {
         // 检查数据库中的xsts_web_token是否存在且未过期
@@ -81,12 +83,12 @@ pub async fn get_xsts_web_token() -> Result<xsts_web_token> {
     };
 
     let body = serde_json::to_string(&body).unwrap();
-    println!("XSTS Request Body: {}", body);
+    debug!(body = %body, "XSTS 请求体");
     
     // let auth_token = get_sisu_token().await.unwrap();
     let signature = get_signature("https://xsts.auth.xboxlive.com/xsts/authorize", "", &body);
 
-    println!("XSTS Signature: {}", signature);
+    debug!(signature = %signature, "XSTS 签名");
     let response = client.post("https://xsts.auth.xboxlive.com/xsts/authorize")
         .header("x-xbl-contract-version", "1")
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
@@ -115,6 +117,7 @@ pub async fn get_xsts_web_token() -> Result<xsts_web_token> {
 }
 
 pub async fn get_xsts_stream_token() -> Result<String> {
+    tracing::debug!("get_xsts_stream_token: 开始获取 XSTS stream token");
     {
         // 检查数据库中的xsts_web_token是否存在且未过期
         if let Ok(config) = db_select("xsts_stream_token_not_after").await {

@@ -13,19 +13,20 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use tracing::{info, debug, warn};
 
 pub static AUDIO_TRACK_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
 pub static VIDEO_TRACK_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
 
 pub async fn check_tracks_status() {
-    println!("check_tracks_status");
+    info!("check_tracks_status");
     let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
     loop {
         if audio_track_status.load(Ordering::SeqCst) && video_track_status.load(Ordering::SeqCst) {
-            println!("音频和视频轨道均已准备好");
+            info!("音频和视频轨道均已准备好");
             break;
         }
-        println!("等待音频和视频轨道准备好...");
+        info!("等待音频和视频轨道准备好...");
         // 避免异步阻塞
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     };
@@ -33,21 +34,21 @@ pub async fn check_tracks_status() {
 
 pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
 
-    println!("进入divide_audio_video函数");
+    info!("进入divide_audio_video函数");
     peer_connection.on_track(Box::new(move |track, receiver, sender| {
         let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
         let kind = track.kind();
         let track_clone = track.clone();
 
-        println!("进入on_track回调, 轨道类型: {:?}", kind);
+        info!("进入on_track回调, 轨道类型: {:?}", kind);
         tokio::spawn(async move {
-            println!("Track has started, of type: {:?}", kind);
+            info!("Track has started, of type: {:?}", kind);
             let codec = track_clone.codec();
-            println!("🎧 收到 {:?} 轨道", kind);
-            println!("📦 编码格式: {}", codec.capability.mime_type);
+            info!("🎧 收到 {:?} 轨道", kind);
+            debug!("📦 编码格式: {}", codec.capability.mime_type);
             let sdp = generate_sdp(&codec.capability.mime_type, codec.payload_type).unwrap();
             let sdp_fmtp = codec.capability.sdp_fmtp_line.clone();
-            println!("sdp_fmtp: {:?}", sdp_fmtp);
+            debug!("sdp_fmtp: {:?}", sdp_fmtp);
             // 获取音频或视频的sps和pps, 防止解析错误
             let (mut sps, mut pps) = (Vec::new(), Vec::new());
             if let Some(sprop) = sdp_fmtp.split(';').find(|s| s.trim().starts_with("sprop-parameter-sets=")) {
@@ -58,9 +59,9 @@ pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
             }            
             let payload_type = codec.payload_type;
             // if !sps.is_empty() && !pps.is_empty() {
-            //     println!("✅ SPS/PPS 提取成功: SPS {} bytes, PPS {} bytes", sps.len(), pps.len());
+            //     debug!("✅ SPS/PPS 提取成功: SPS {} bytes, PPS {} bytes", sps.len(), pps.len());
             // } else {
-            //     println!("⚠️ 未能提取 SPS/PPS，可能 SDP 格式异常");
+            //     warn!("⚠️ 未能提取 SPS/PPS，可能 SDP 格式异常");
             // }
             match kind {
                 RTPCodecType::Audio => {
@@ -79,7 +80,7 @@ pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
                 }
                 _ => {
                     // 未指定
-                    println!("不支持的轨道类型: {:?}", kind);
+                    warn!("不支持的轨道类型: {:?}", kind);
                 }
             }
         });

@@ -1,5 +1,6 @@
 use webrtc::rtp::{packet::Packet, header::Header};
 use webrtc_util::Marshal;
+use tracing::{debug, error};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use tokio::net::UdpSocket;
@@ -73,7 +74,7 @@ fn update_sdp_file(sps: &[u8], pps: &[u8]) {
     let original = match read_to_string(&path) {
         Ok(content) => content,
         Err(_) => {
-            println!("⚠️ SDP 文件不存在，跳过写入");
+            error!("⚠️ SDP 文件不存在，跳过写入");
             return;
         }
     };
@@ -104,9 +105,9 @@ fn update_sdp_file(sps: &[u8], pps: &[u8]) {
     };
 
     if let Err(e) = write(path, updated) {
-        println!("❌ 写入 SDP 文件失败: {}", e);
+        error!("❌ 写入 SDP 文件失败: {}", e);
     } else {
-        println!("✅ 已更新 SDP 文件中的 SPS/PPS");
+        debug!("✅ 已更新 SDP 文件中的 SPS/PPS");
     }
 }
 
@@ -154,7 +155,7 @@ pub async fn send_rtp_to_udp(
                                     let mut sps_lock = sps_cache.lock().unwrap();
                                     *sps_lock = Some(nalu_data.to_vec());
                                     if !STATUS.load(Ordering::SeqCst) {
-                                        println!("✅ 从 STAP-A 捕获 SPS");
+                                        debug!("✅ 从 STAP-A 捕获 SPS");
                                     }
                                     STATUS.store(true, Ordering::SeqCst);
                                 }
@@ -162,7 +163,7 @@ pub async fn send_rtp_to_udp(
                                     let mut pps_lock = pps_cache.lock().unwrap();
                                     *pps_lock = Some(nalu_data.to_vec());
                                     if !STATUS.load(Ordering::SeqCst) {
-                                        println!("✅ 从 STAP-A 捕获 PPS");
+                                        debug!("✅ 从 STAP-A 捕获 PPS");
                                     }
                                     STATUS.store(true, Ordering::SeqCst);
                                 }
@@ -176,7 +177,7 @@ pub async fn send_rtp_to_udp(
                                 let mut sps_lock = sps_cache.lock().unwrap();
                                 *sps_lock = Some(payload.to_vec());
                                 if !STATUS.load(Ordering::SeqCst) {
-                                    println!("✅ 捕获 SPS");
+                                    debug!("✅ 捕获 SPS");
                                 }
                                 STATUS.store(true, Ordering::SeqCst);
                             }
@@ -184,7 +185,7 @@ pub async fn send_rtp_to_udp(
                                 let mut pps_lock = pps_cache.lock().unwrap();
                                 *pps_lock = Some(payload.to_vec());
                                 if !STATUS.load(Ordering::SeqCst) {
-                                    println!("✅ 捕获 PPS");
+                                    debug!("✅ 捕获 PPS");
                                 }
                                 STATUS.store(true, Ordering::SeqCst);
                             }
@@ -222,7 +223,7 @@ pub async fn send_rtp_to_udp(
                 sequence_number = sequence_number.wrapping_add(1);
             }
             Err(err) => {
-                eprintln!("❌ RTP 读取失败: {:?}", err);
+                error!("❌ RTP 读取失败: {:?}", err);
                 break;
             }
         }

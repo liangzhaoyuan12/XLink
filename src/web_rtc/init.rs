@@ -1,4 +1,5 @@
 use anyhow::{Result,anyhow};
+use tracing::{info, debug};
 use serde_json;
 use chrono::{DateTime, Utc, Duration};
 use webrtc::rtp_transceiver::rtp_codec::RTCRtpCodecParameters;
@@ -243,14 +244,14 @@ pub async fn init() -> Result<()> {
     // let sdp_str = new_sdp_lines.join("\n");
 
 
-    // println!("SDP Offer:\n{}", sdp_str);
+    // debug!("SDP Offer:\n{}", sdp_str);
     // let sdp_offer = RTCSessionDescription::offer(sdp_str.clone()).unwrap();
     peer_connection.set_local_description(peer_connection.create_offer(None).await.unwrap()).await.unwrap();
 
     
     send_sdp(sdp_str).await.unwrap();
 
-    println!("SDP sent to server");
+    info!("SDP sent to server");
     // 等待两秒, 为了确保服务器已经收到SDP
     sleep(TokioDuration::from_secs(2)).await;
     let mut remote_sdp = String::new();
@@ -260,13 +261,13 @@ pub async fn init() -> Result<()> {
     loop {
         if let Ok(sdp) = get_sdp().await {
             remote_sdp = sdp;
-            println!("Got remote SDP from server");
+            info!("Got remote SDP from server");
             break;
         } else {
             // 等待500毫秒, 再次尝试获取SDP
             sleep(TokioDuration::from_millis(500)).await;
             count += 1;
-            println!("Retrying to get remote SDP... attempt {}/{}", count, max_time);
+            debug!("Retrying to get remote SDP... attempt {}/{}", count, max_time);
             if(count >= max_time) {
                 return Err(anyhow!("Failed to get SDP from server"));
             }
@@ -276,7 +277,7 @@ pub async fn init() -> Result<()> {
     let remote_description = RTCSessionDescription::answer(remote_sdp).unwrap();
     peer_connection.set_remote_description(remote_description).await.unwrap();
 
-    println!("SDP exchange completed");
+    info!("SDP exchange completed");
     // 监听ice_candidate事件
     // 查看本地可用的IP和端口
     let ice_candidates = Arc::new(Mutex::new(Vec::<RTCIceCandidate>::new()));
@@ -285,7 +286,7 @@ pub async fn init() -> Result<()> {
         let candidates_clone = candidates_clone.clone();
         Box::pin(async move{
             if let Some(c) = candidate {
-                println!("ICE 候选发现: {:?}", c);
+                debug!("ICE 候选发现: {:?}", c);
                 let mut cache = candidates_clone.lock().await;
                 cache.push(c.clone());
             }
@@ -315,7 +316,7 @@ pub async fn init() -> Result<()> {
     input_channel_status.store(true, Ordering::SeqCst);
     control_channel_status.store(true, Ordering::SeqCst);
 
-    println!("并发进行初始化");
+    info!("并发进行初始化");
     // 并发进行初始化
     tokio::join!(
         // 4个通道(chat通道没用到)
@@ -331,7 +332,7 @@ pub async fn init() -> Result<()> {
         // 只有在轨道都开启完成的时候才有sdp文件
         check_tracks_status()
     );
-    println!("Channels and media division initialized");
+    info!("Channels and media division initialized");
 
     // divide_audio_video(&peer_connection).await;
 
@@ -346,6 +347,6 @@ pub async fn init() -> Result<()> {
     // 检测xbox端是否主动断开连接, 如果断开连接则接收端启动关闭会话进程
     close_by_xbox_init().await;
 
-    println!("WebRTC init finished");
+    info!("WebRTC init finished");
     return Ok(());
 }

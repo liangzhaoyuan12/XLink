@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::get_stream_token::get_stream_token;
 use anyhow::{anyhow, Result};
 use crate::db::{db_insert::db_insert, db_select::db_select};
+use tracing::{info, debug, error};
 
 /**
  * 从status判断是否已经获取过session_id
@@ -48,27 +49,32 @@ struct response {
 }
 /* 可接受host_id为空, 若为空,则必须session_id_status为true, 并且数据库存在session_id */
 pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
+    info!("get_session_id: entering");
     let mut host_id = host_id;
     if(host_id.clone().is_some()) {
+        debug!(host_id = %host_id.clone().unwrap(), "get_session_id: storing host_id in database");
         db_insert("host_id", &host_id.clone().unwrap()).await.unwrap();
     }
     if(host_id.is_none()){
         let mut _host_id = String::new();
         if(get_session_id_status()){
             // 判断是否已经处于开启对话的状态, 开启了则返回现在的session_id
+            info!("get_session_id: session already active, returning cached session_id");
             return Ok(db_select("session_id").await.unwrap().value);
-        } else if(db_select("host_id").await.is_ok()){
+        } else if(db_select("host_id").await.is_ok()) {
             // 增加判断数据库是否存在host_id
             // 会话未开启, 但是已存储host_id, 则根据存储的host_id获取session_id
             _host_id = db_select("host_id").await.unwrap().value;
+            info!(host_id = %_host_id, "get_session_id: session not active but host_id found in database");
         } else {
             // 会话为开启, 且数据库不存在host_id, 则返回错误
+            error!("get_session_id: host_id is none and session_id_status is false and no host_id in database");
             return Err(anyhow!("host_id is none and session_id_status is false and database doesn't save host_id"));
         }
         host_id = Some(_host_id);
     }
     let host_id = host_id.unwrap();
-    println!("host_id: {}", host_id);
+    debug!(host_id = %host_id, "获取 session ID");
     
 
     let device_info = r#"
@@ -141,7 +147,7 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
     let response_code = response.status().as_u16();
     let response_text = response.text().await.unwrap();
 
-    println!("get_session_id response text: {}", response_text);
+    debug!(response = %response_text, "获取 session ID 响应");
     match response_code {
         200..=299 => {
             let response:response = serde_json::from_str(&response_text).unwrap();
@@ -149,9 +155,11 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
             // 将session_status设置为true, 证明数据库的session_id有效
             set_session_id_status(true);
             db_insert("session_id", &session_id).await.unwrap();
+            info!(session_id = %session_id, "get_session_id: succeeded, session_id stored");
             return Ok(session_id);
         }
         _ => {
+            error!(response_code, "get_session_id: failed to get session_id");
             return Err(anyhow!("session_id fail to get, status code:{}", response_code));
         }
     }
@@ -159,12 +167,14 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
 }
 
 pub fn set_session_id_status(status: bool) {
+    tracing::trace!(status, "set_session_id_status");
     unsafe {
         session_id_status = status;
     }
 } 
 
 pub fn get_session_id_status() -> bool {
+    tracing::trace!("get_session_id_status");
     unsafe {
         return session_id_status;
     }

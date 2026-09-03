@@ -10,6 +10,7 @@ use crate::api::get_signature::get_signature;
 use crate::db::db_insert::{self, db_insert};
 use anyhow::{anyhow, Result};
 use chrono::{DateTime, Utc};
+use tracing::{info, debug, error};
 
 /* 发送结构体 */
 #[derive(Serialize, Deserialize, Debug)]
@@ -106,6 +107,7 @@ struct XuiAuthorizationClaims {
 }
 
 pub async fn get_sisu_token() -> Result<String> {
+    info!("get_sisu_token: entering");
     {
         // 检查数据库的sisu_token是否过期
         if let Ok(not_after) = db_select("sisu_token_not_after").await {
@@ -113,15 +115,18 @@ pub async fn get_sisu_token() -> Result<String> {
             let now = Utc::now();
             if(now < not_after){
                 // 没过期，直接返回
+                info!("get_sisu_token: cache hit, token not expired");
                 return Ok(db_select("sisu_token").await.unwrap().value);
             }
         }
     }
+    info!("get_sisu_token: cache miss or expired, fetching new tokens");
     get_sisu_and_title_token().await.unwrap();
     return Ok(db_select("sisu_token").await.unwrap().value);
 
 }
 pub async fn get_title_token() -> Result<String> {
+    info!("get_title_token: entering");
     {
         // 检查数据库的sisu_token是否过期
         if let Ok(not_after) = db_select("title_token_not_after").await {
@@ -129,37 +134,46 @@ pub async fn get_title_token() -> Result<String> {
             let now = Utc::now();
             if(now < not_after){
                 // 没过期，直接返回
+                info!("get_title_token: cache hit, token not expired");
                 return Ok(db_select("title_token").await.unwrap().value);
             }
         }
     }
+    info!("get_title_token: cache miss or expired, fetching new tokens");
     get_sisu_and_title_token().await.unwrap();
     return Ok(db_select("title_token").await.unwrap().value);
 }
 pub async fn get_sisu_device_token() -> Result<String> {
+    info!("get_sisu_device_token: entering");
     if let Ok(sisu_device_token) = db_select("sisu_device_token").await {
+        info!("get_sisu_device_token: cache hit");
         return Ok(sisu_device_token.value);
     } else {
+        info!("get_sisu_device_token: cache miss, fetching new tokens");
         get_sisu_and_title_token().await.unwrap();
         return Ok(db_select("sisu_device_token").await.unwrap().value);
     }
 }
 pub async fn get_sisu_user_token() -> Result<String> {
+    info!("get_sisu_user_token: entering");
     {
         if let Ok(sisu_user_token_not_after) = db_select("sisu_user_token_not_after").await {
             let not_after:DateTime<Utc> = DateTime::from_str(&sisu_user_token_not_after.value).unwrap();
             let now = Utc::now();
             if(now < not_after){
                 // 没过期，直接返回
+                info!("get_sisu_user_token: cache hit, token not expired");
                 return Ok(db_select("sisu_user_token").await.unwrap().value);
             }
         }
     }
+    info!("get_sisu_user_token: cache miss or expired, fetching new tokens");
     get_sisu_and_title_token().await.unwrap();
     return Ok(db_select("sisu_user_token").await.unwrap().value);
 }
 // 用于过期时重新获取token
 async fn get_sisu_and_title_token() -> Result<()> {
+    info!("get_sisu_and_title_token: entering, fetching new tokens");
     let access_token = format!("t={}", get_user_token().await.unwrap());
     let payload = payload {
         AccessToken: access_token, // 这里是用户token
@@ -190,7 +204,7 @@ async fn get_sisu_and_title_token() -> Result<()> {
     let response_code = response.status().as_u16();
     let response_body = response.text().await.unwrap();
 
-    // println!("sisu_token_response body: {}", response_body);
+    debug!(response_code, body_len = response_body.len(), "get_sisu_and_title_token: HTTP response received");
     match response_code {
         200 => {
             let response_structure:XboxAuthResponse = serde_json::from_str(&response_body).unwrap();
@@ -201,9 +215,11 @@ async fn get_sisu_and_title_token() -> Result<()> {
             db_insert("sisu_device_token", &response_structure.DeviceToken).await.unwrap();
             db_insert("sisu_user_token", &response_structure.UserToken.Token).await.unwrap();
             db_insert("sisu_user_token_not_after", &response_structure.UserToken.NotAfter).await.unwrap();
+            info!("get_sisu_and_title_token: succeeded, all tokens stored");
             return Ok(());
         }
         _ => {
+            error!(response_code, "get_sisu_and_title_token: failed");
             return Err(anyhow!("failed to get sisu and title token, response code: {}",response_code));
         }
     }

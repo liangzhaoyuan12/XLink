@@ -1,5 +1,6 @@
 // 在这个函数设置和读取turn服务器配置
 use crate::db::{db_select::db_select, db_insert::db_insert};
+use tracing::debug;
 pub struct TurnServerConfig {
     pub server: String,
     pub username: String,
@@ -8,6 +9,7 @@ pub struct TurnServerConfig {
 
 impl TurnServerConfig {
     pub async fn get() -> Option<TurnServerConfig> {
+        debug!("TurnServerConfig::get: 读取 TURN 配置");
         if let Ok(server) = db_select("turn_server").await {
             if let Ok(username) = db_select("turn_username").await {
                 if let Ok(password) = db_select("turn_password").await {
@@ -23,6 +25,7 @@ impl TurnServerConfig {
     }
     
     pub async fn set(server: &str, username: &str, password: &str) {
+        debug!(server = %server, "TurnServerConfig::set: 保存 TURN 配置");
         db_insert("turn_server", server).await.unwrap();
         db_insert("turn_username", username).await.unwrap();
         db_insert("turn_password", password).await.unwrap();

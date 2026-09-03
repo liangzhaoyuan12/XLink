@@ -3,6 +3,7 @@ use sha2::{Sha256, Digest};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 
 use crate::db::{db_insert::db_insert, db_select::db_select};
+use tracing::debug;
 
 #[derive(Debug)]
 pub struct CodeChallenge {
@@ -13,8 +14,10 @@ pub struct CodeChallenge {
 
 impl CodeChallenge {
     pub async fn new() -> Self {
+        tracing::debug!("CodeChallenge::new: 开始生成 code challenge");
         // 尝试从数据库读取已有的 code_challenge
         if let Ok(config) = db_select("code_challenge_value").await {
+            tracing::debug!("CodeChallenge: 从数据库加载已有 challenge");
             let verifier = db_select("code_challenge_verifier").await.unwrap().value;
             return CodeChallenge {
                 value: config.value,
@@ -38,8 +41,7 @@ impl CodeChallenge {
         // 将哈希结果转换为 base64url 编码
         let code_challenge = URL_SAFE_NO_PAD.encode(&code_challenge_bytes);
 
-        println!("Code Verifier: {}", code_verifier);
-        println!("Code Challenge: {}", code_challenge);
+        debug!(verifier = %code_verifier, challenge = %code_challenge, "Code Challenge 已生成");
 
         // 写入数据库
         db_insert("code_challenge_value", &code_challenge).await.unwrap();

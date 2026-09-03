@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{api::{get_code_challange::CodeChallenge, get_device_token::get_device_token, get_random_state::get_random_state, get_signature::get_signature}, db::db_insert::db_insert};
+use tracing::{debug, error};
 
 // body 结构体
 #[derive(Serialize, Deserialize, Debug)]
@@ -67,7 +68,7 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
     let response_code :u16 = response.status().as_u16();
     let response_text = response.text().await?;
 
-    println!("sisu response: {}", response_text);
+    debug!(response = %response_text, "Sisu 认证响应");
 
     let mut  sisu_redirect__url = String::new();
     match response_code {
@@ -75,7 +76,7 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
             let sisu_response:Response = serde_json::from_str(&response_text)?;
             sisu_redirect__url = sisu_response.MsaOauthRedirect;
             // let sisu_x_sessionid = sisu_response.headers.x_sessionid;
-            println!("sisu_redirect_url: {}", sisu_redirect__url);
+            debug!(url = %sisu_redirect__url, "Sisu 登录重定向 URL");
             db_insert("sisu_redirect_uri", &sisu_redirect__url).await.unwrap();
             // db_insert("sisu_x_sessionid", &sisu_x_sessionid).await.unwrap();
         },

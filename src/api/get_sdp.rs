@@ -4,6 +4,7 @@ use serde::{Deserialize};
 use anyhow::{anyhow, Result};
 use crate::api::get_stream_token::get_stream_token;
 use crate::api::get_session_id::get_session_id;
+use tracing::{debug, error};
 
 #[derive(Debug, Deserialize)]
 struct SdpResponse {
@@ -25,7 +26,7 @@ struct Exchange {
     // 你可以根据需要添加更多字段，如 chat、control 等
 }
 pub async fn get_sdp() -> Result<String>{
-    println!("get_sdp function start");
+    debug!("get_sdp 开始查询");
     let client = Client::new();
     let stream_token = get_stream_token().await?;
     let Authorization = format!("Bearer {}", stream_token);
@@ -38,10 +39,10 @@ pub async fn get_sdp() -> Result<String>{
     let response_code = response.status().as_u16();
     let response_body = response.text().await?;
     if response_code != 200 {
-        println!("failed to get sdp, response code: {response_code}");
+        error!(code = response_code, "获取 SDP 失败");
         return Err(anyhow!("failed to get sdp, response code: {response_code}"));
     }
-    println!("get_sdp response body: {}", response_body);
+    debug!(body = %response_body, "SDP 响应");
 
     let response: SdpResponse = serde_json::from_str(&response_body)?;
     let response = response.exchangeResponse;

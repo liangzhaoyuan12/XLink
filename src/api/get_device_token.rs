@@ -79,10 +79,12 @@ struct response_token{
 
 use reqwest::Client;
 use crate::{api::{get_signature::get_signature, get_uuid::get_uuid}, db::{db_insert::db_insert, db_select::db_select}};
+use tracing::{debug, error};
 use anyhow::Result;
 use chrono::{DateTime, Utc};
 
 pub async fn get_device_token() -> Result<String> {
+    tracing::debug!("get_device_token: 开始获取 device token");
 
     { // 检查数据库中的device_token是否过期
 
@@ -91,6 +93,7 @@ pub async fn get_device_token() -> Result<String> {
             let now = Utc::now();
             if(now < expiry){
                 // 没过期，直接返回
+                tracing::debug!("get_device_token: 缓存命中，token 未过期");
                 return Ok(db_select("device_token").await.unwrap().value);
             }
         }
@@ -101,7 +104,7 @@ pub async fn get_device_token() -> Result<String> {
 
     let body = serde_json::to_string_pretty(&auth_request)?;
 
-    println!("body:{}", body);
+    debug!(body = %body, "发送 device auth 请求");
 
     let response = client.post("https://device.auth.xboxlive.com/device/authenticate")
         .header("x-xbl-contract-version", "1")
@@ -116,7 +119,7 @@ pub async fn get_device_token() -> Result<String> {
     let response_code :u16= response.status().as_u16();
     let response_text = response.text().await?;
 
-    println!("Device Auth Response: {}", response_text);
+    debug!(response = %response_text, "Device Auth 响应");
 
     match response_code {
         200 => {

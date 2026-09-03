@@ -1,10 +1,10 @@
 use anyhow::Result;
 
 use crate::db::db_init::db_init;
-
-
+use tracing::info;
 
 pub async fn db_insert(key: &str, value: &str) ->Result<()> {
+    info!(key = %key, "db_insert 入口");
     let db_pool = db_init().await;
     let mut tx = db_pool.begin().await?; // 开启事务
     sqlx::query("insert or replace into config (key, value) values (?, ?)")

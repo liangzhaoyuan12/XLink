@@ -10,6 +10,7 @@ use once_cell::sync::Lazy;
 use std::time::Instant;
 use tokio::time::sleep;
 use tokio::time::Duration;
+use tracing::{info, error};
 use crate::web_rtc::close::close;
 use crate::api::get_session_id::get_session_id_status;
 use std::sync::Arc;
@@ -22,6 +23,7 @@ use super::reverse::{get_x_reverse, get_y_reverse};
 static mut CONTROLLER_MAP: Lazy<HashMap<u32, GameController>> = Lazy::new(|| HashMap::new());
 
 pub fn handle_controller_event(shutdown: Arc<AtomicBool>) {
+    info!("handle_controller_event 入口");
     let (x_reverse, y_reverse) = GLOBAL_RUNTIME.block_on(async {
         (get_x_reverse().await, get_y_reverse().await)
     });
@@ -45,7 +47,7 @@ pub fn handle_controller_event(shutdown: Arc<AtomicBool>) {
             if get_session_id_status() {
                 let elapsed = time_for_async.lock().unwrap().elapsed();
                 if elapsed > Duration::from_secs(offline_time) {
-                    println!("手柄长时间({}分钟)无事件, 结束串流", offline_time / 60);
+                    info!(minutes = offline_time / 60, "手柄长时间无事件, 结束串流");
                     close().await;
                 }
             } else {
@@ -57,7 +59,7 @@ pub fn handle_controller_event(shutdown: Arc<AtomicBool>) {
     loop {
         // 检查关闭标志
         if shutdown.load(Ordering::SeqCst) {
-            println!("手柄事件监听线程收到关闭信号, 退出中...");
+            info!("手柄事件监听线程收到关闭信号, 退出中...");
             break;
         }
 
@@ -180,6 +182,7 @@ pub fn handle_controller_event(shutdown: Arc<AtomicBool>) {
 
 // 机身震动
 pub fn controller_rumble(low_frequency_rumble: u16, high_frequency_rumble: u16, duration_ms: u32) {
+    info!(low = low_frequency_rumble, high = high_frequency_rumble, duration_ms, "controller_rumble 入口");
     unsafe {
         for (_, controller) in CONTROLLER_MAP.iter_mut() {
             if controller.has_rumble() {
@@ -191,6 +194,7 @@ pub fn controller_rumble(low_frequency_rumble: u16, high_frequency_rumble: u16, 
 
 // 扳机震动
 pub fn controller_rumble_trigger(left_rumble: u16, right_rumble: u16, duration_ms: u32) {
+    info!(left = left_rumble, right = right_rumble, duration_ms, "controller_rumble_trigger 入口");
     unsafe {
         for (_, controller) in CONTROLLER_MAP.iter_mut() {
             if controller.has_rumble_triggers() {

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use runtime::GLOBAL_RUNTIME;
 use web_rtc::close::close;
+use tracing::{info, error};
 
 mod api;
 mod db;
@@ -18,17 +19,23 @@ mod web_rtc;
 mod media;
 mod controller;
 mod runtime;
+mod logging;
 
 // 全局关闭标志
 pub static SHUTDOWN_FLAG: std::sync::LazyLock<Arc<AtomicBool>> =
     std::sync::LazyLock::new(|| Arc::new(AtomicBool::new(false)));
 
 fn main() {
+    // 初始化日志系统（必须最先调用）
+    logging::init();
+    info!("程序启动");
+
     ring::default_provider().install_default().unwrap();
     GLOBAL_RUNTIME.block_on(async_main());
 }
 
 async fn async_main() {
+    info!("async_main 入口");
     jwt_init().await;
 
     // 启动 SDL2 手柄事件监听线程
@@ -42,11 +49,11 @@ async fn async_main() {
     GLOBAL_RUNTIME.spawn(async move {
         axum_init(axum_shutdown_rx).await;
     });
-    println!("Axum 服务已启动");
+    info!("Axum 服务已启动");
 
     // 等待 Ctrl+C 信号
     tokio::signal::ctrl_c().await.ok();
-    println!("\n接收到 Ctrl+C，正在关闭...");
+    info!("接收到 Ctrl+C，正在关闭...");
 
     // 通知所有组件关闭
     SHUTDOWN_FLAG.store(true, Ordering::SeqCst);
@@ -58,5 +65,5 @@ async fn async_main() {
     // 等待 SDL2 线程退出
     let _ = sdl_handle.join();
 
-    println!("程序已完全关闭");
+    info!("程序已完全关闭");
 }
