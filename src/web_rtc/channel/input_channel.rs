@@ -9,10 +9,9 @@ use std::io::Cursor;
 use bytes::Bytes;
 use crate::controller::channel::{AXIS_CHANNEL, BUTTON_CHANNEL};
 use crate::controller::controller_event::{controller_rumble, controller_rumble_trigger};
-use super::message_channel::{IS_ACK, IS_ACK_NOTIFY};
+use super::message_channel::IS_ACK;
 use once_cell::sync::Lazy;
 use std::sync::atomic::Ordering;
-use tracing::info;
 
 // 使用标志位控制通道的互斥锁释放问题
 // 默认false表示不能持有锁
@@ -41,10 +40,13 @@ fn current_timestamp_ms() -> f64 {
 }
 // 初始化客户端元数据
 async fn send_client_metadata(input_channel: Arc<RTCDataChannel>, sequence: &mut u32) {
-    // 先注册通知，再检查标志，避免竞态条件
-    let notified = IS_ACK_NOTIFY.notified();
-    if !IS_ACK.load(Ordering::SeqCst) {
-        notified.await;
+    loop {
+        if(IS_ACK.load(Ordering::SeqCst)) {
+            // 等待握手完成
+            break;
+        }
+        // 防止异步阻塞
+        sleep(Duration::from_millis(100)).await;
     }
     let mut buffer = Vec::with_capacity(15);
     let timestamp = current_timestamp_ms();
@@ -57,7 +59,7 @@ async fn send_client_metadata(input_channel: Arc<RTCDataChannel>, sequence: &mut
     *sequence += 1;
     let bytes = Bytes::from(buffer);
     let _ = input_channel.send(&bytes).await;
-    // info!("input通道客户端元数据发送完成");
+    // println!("input通道客户端元数据发送完成");
 }
 
 pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
@@ -72,7 +74,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 定时发送 Gamepad 数据包
     {
-        // info!("input通道定时发送 Gamepad 数据包");
+        // println!("input通道定时发送 Gamepad 数据包");
         let state = state.clone();
         let sequence = sequence.clone();
         let input_channel = input_channel.clone();
@@ -108,14 +110,14 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                 drop(state);
                 let bytes = Bytes::from(buffer);
                 let _ = input_channel.send(&bytes).await;
-                // info!("input通道发送 Gamepad 数据包完成");
+                // println!("input通道发送 Gamepad 数据包完成");
             }
         });
     }
 
     // ✅ 按钮事件监听
     {
-        // info!("input通道按钮事件监听");
+        // println!("input通道按钮事件监听");
         let state = state.clone();
         let button_rx = BUTTON_CHANNEL.1.lock().await;
         let channel_status = INPUT_CHANNEL_STATUS.clone();
@@ -126,7 +128,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     // biased关键字表示优先处理排在上面的任务----即优先处理button_rx.recv()，避免被其他任务饿死
                     biased;
                     Some(msg) = button_rx.recv() => {
-                        // info!("input通道按钮事件监听: {}", msg);
+                        // println!("input通道按钮事件监听: {}", msg);
                         let mut state = state.lock().await;
                         let parts: Vec<&str> = msg.split(" = ").collect();
                         if parts.len() != 2 { continue; }
@@ -162,7 +164,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     }
                     _ = sleep(Duration::from_secs(1)) => {
                         if !channel_status.load(Ordering::SeqCst) {
-                            // info!("input按钮监听监听结束");
+                            // println!("input按钮监听监听结束");
                             break;
                         }
                     }
@@ -174,7 +176,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 摇杆事件监听
     {
-        // info!("input通道摇杆事件监听");
+        // println!("input通道摇杆事件监听");
         let state = state.clone();
         let axis_rx = AXIS_CHANNEL.1.lock().await;
         let channel_status = INPUT_CHANNEL_STATUS.clone();
@@ -185,7 +187,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     // biased关键字表示优先处理排在上面的任务----即优先处理axis_rx.recv()，避免被其他任务饿死
                     biased;
                     Some(msg) = axis_rx.recv() => {
-                        // info!("input通道摇杆事件监听: {}", msg);
+                        // println!("input通道摇杆事件监听: {}", msg);
                         let mut state = state.lock().await;
                         let parts: Vec<&str> = msg.split(" = ").collect();
                         if parts.len() != 2 { continue; }
@@ -206,7 +208,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     }
                     _ = sleep(Duration::from_secs(1)) => {
                         if !channel_status.load(Ordering::SeqCst) {
-                            // info!("input摇杆监听监听结束");
+                            // println!("input摇杆监听监听结束");
                             break;
                         }
                     }
@@ -219,7 +221,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
 
     // ✅ 接收震动数据包并驱动手柄震动
     {
-        // info!("input通道接收震动数据包并驱动手柄震动");
+        // println!("input通道接收震动数据包并驱动手柄震动");
         let input_channel = input_channel.clone();
         input_channel.on_message(Box::new(move |msg| {
             let data = msg.data.to_vec();
@@ -239,7 +241,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                 let delay = cursor.read_u16::<LittleEndian>().unwrap_or(0);
                 let repeat = cursor.read_u8().unwrap_or(0);
                 // repeat 始终为235，所以忽略, 避免一直重复震动
-                // info!("input通道收到震动数据包: rumble_type={}, left_motor={}, right_motor={}, left_trigger={}, right_trigger={}, duration={}, delay={}, repeat={}",
+                // println!("input通道收到震动数据包: rumble_type={}, left_motor={}, right_motor={}, left_trigger={}, right_trigger={}, duration={}, delay={}, repeat={}",
                 //     rumble_type, left_motor, right_motor, left_trigger, right_trigger, duration, delay, repeat);
 
                 let repeat = 1;
@@ -249,7 +251,7 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                     }
 
                     for i in 0..repeat {
-                        // info!("震动第{}次", i+1);
+                        // println!("震动第{}次", i+1);
                         if rumble_type == 0 {
                             controller_rumble(
                                 (left_motor as u32 * 65535 / 100) as u16,
@@ -268,12 +270,12 @@ pub async fn input_channel_init(input_channel: Arc<RTCDataChannel>) {
                         //     tokio::time::sleep(Duration::from_millis(duration as u64)).await;
                         // }
                     }
-                    // info!("震动结束");
+                    // println!("震动结束");
                 });
             }
 
             Box::pin(async {})
         }));
     }
-    // info!("input通道初始化结束");
+    // println!("input通道初始化结束");
 }

@@ -8,7 +8,6 @@ use super::channel::{input_channel::INPUT_CHANNEL_STATUS, control_channel::CONTR
 use super::send_rtp_to_udp::STATUS as RTP_STATUS;
 // 用于检测xbox端是否主动断开连接, 如果断开连接则关闭所有进程
 use super::check_status::PEER_CONNECTION_STATUS;
-use tracing::info;
 
 pub async fn close() {
     // 结束会话, 通过信令通知主机
@@ -20,9 +19,7 @@ pub async fn close() {
 
     // 关闭peerConnection
     if let Some(peer_conn) = PEER_CONNECTION.lock().await.take() {
-        peer_conn.close().await.unwrap_or_else(|e| {
-            tracing::error!(error = %e, "failed to close peer connection");
-        });
+        peer_conn.close().await.unwrap();
     }
     let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
     audio_track_status.store(false, Ordering::SeqCst);
@@ -33,35 +30,19 @@ pub async fn close() {
     control_channel_status.store(false, Ordering::SeqCst);
 
     RTP_STATUS.store(false, Ordering::SeqCst);
-    info!("Session closed.");
+    println!("Session closed.");
 }
 
 // 检测到xbox端断开连接时调用
 pub async fn close_by_xbox_init() {
     tokio::spawn(async {
-        let mut disconnected_since: Option<std::time::Instant> = None;
         loop {
                 if !PEER_CONNECTION_STATUS.load(Ordering::SeqCst) {
-                    match disconnected_since {
-                        None => {
-                            // 首次检测到断开，记录时间
-                            disconnected_since = Some(std::time::Instant::now());
-                            info!("检测到连接断开，等待10秒观察是否恢复...");
-                        }
-                        Some(since) => {
-                            // 已经断开超过10秒，确认关闭
-                            if since.elapsed() > std::time::Duration::from_secs(10) {
-                                info!("连接断开超过10秒，关闭会话");
-                                PEER_CONNECTION_STATUS.store(true, Ordering::SeqCst);
-                                disconnected_since = None;
-                                close().await;
-                            }
-                        }
-                    }
-                } else {
-                    // 连接正常，重置断开计时
-                    disconnected_since = None;
+                    // 将状态设置会true, 避免重复进入
+                    PEER_CONNECTION_STATUS.store(true, Ordering::SeqCst);
+                    close().await;
                 }
+                // 防止异步阻塞
                 tokio::time::sleep(std::time::Duration::from_secs(2)).await
         }
     });
