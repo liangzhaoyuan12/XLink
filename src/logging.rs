@@ -21,10 +21,10 @@ pub fn init() {
                     .with(env_filter)
                     .with(layer)
                     .init();
-                eprintln!("[logging] 日志输出到 systemd journal");
+                tracing::error!("[logging] 日志输出到 systemd journal");
             }
             Err(e) => {
-                eprintln!("[logging] journald 初始化失败({e})，回退到 stdout");
+                tracing::error!("[logging] journald 初始化失败({e})，回退到 stdout");
                 tracing_subscriber::registry()
                     .with(env_filter)
                     .with(fmt::layer().with_target(true).with_ansi(true))

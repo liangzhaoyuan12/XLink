@@ -67,17 +67,17 @@ pub async fn get_stream_token() -> Result<String> {
             if(now < expiry){
                 // 没过期，直接返回
                 tracing::debug!("get_stream_token: 缓存命中，token 未过期");
-                return Ok(db_select("stream_token").await.unwrap().value);
+                return Ok(db_select("stream_token").await?.value);
             }
         }
     }
     
     let payload = payload{
-        token: get_xsts_stream_token().await.unwrap(),
+        token: get_xsts_stream_token().await?,
         offeringId: "xhome".to_string(),
     };
 
-    let payload = serde_json::to_string(&payload).unwrap();
+    let payload = serde_json::to_string(&payload)?;
     debug!(payload = %payload, len = payload.len(), "Stream token 请求 payload");
     
     let client = Client::new();
@@ -87,22 +87,22 @@ pub async fn get_stream_token() -> Result<String> {
         .header("x-gssv-client", "XboxComBrowser")
         .header("Content-Length", payload.len())
         .body(payload)
-        .send().await.unwrap();
+        .send().await?;
 
     let response_code = response.status().as_u16();
-    let response_text = response.text().await.unwrap();
+    let response_text = response.text().await?;
 
 
     match response_code {
         200 => {
-            let response:Response = serde_json::from_str(&response_text).unwrap();
+            let response:Response = serde_json::from_str(&response_text)?;
 
             let now = Utc::now();
             let not_after = now + Duration::seconds(response.durationInSeconds);
             let stream_token_not_after = not_after.to_rfc3339();
 
-            db_insert("stream_token", &response.gsToken).await.unwrap();
-            db_insert("stream_token_not_after", &stream_token_not_after).await.unwrap();
+            db_insert("stream_token", &response.gsToken).await?;
+            db_insert("stream_token_not_after", &stream_token_not_after).await?;
             return Ok(response.gsToken);
         }
         _ => {

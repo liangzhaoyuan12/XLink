@@ -54,7 +54,9 @@ async fn hand_shake(message_channel: Arc<RTCDataChannel>) {
             "cv": "",
         }
     );
-    message_channel.send_text(hand_shake.to_string()).await.unwrap();
+    if let Err(e) = message_channel.send_text(hand_shake.to_string()).await {
+        tracing::error!(error = %e, "Failed to send handshake message");
+    }
 }
 
 async fn solve_message(message: String, message_channel: Arc<RTCDataChannel>) {
@@ -64,17 +66,29 @@ async fn solve_message(message: String, message_channel: Arc<RTCDataChannel>) {
                 info!("message通道握手成功");
                 IS_ACK.store(true, Ordering::SeqCst);
                 // UI配置
-                message_channel.send_text(configuration()).await.unwrap();
+                if let Err(e) = message_channel.send_text(configuration()).await {
+                    tracing::error!(error = %e, "Failed to send configuration");
+                }
                 // 客户端ID
-                message_channel.send_text(client_id()).await.unwrap();
+                if let Err(e) = message_channel.send_text(client_id()).await {
+                    tracing::error!(error = %e, "Failed to send client_id");
+                }
                 // 设备方向
-                message_channel.send_text(orientation()).await.unwrap();
+                if let Err(e) = message_channel.send_text(orientation()).await {
+                    tracing::error!(error = %e, "Failed to send orientation");
+                }
                 // 触摸输入
-                message_channel.send_text(touch_input()).await.unwrap();
+                if let Err(e) = message_channel.send_text(touch_input()).await {
+                    tracing::error!(error = %e, "Failed to send touch_input");
+                }
                 // 设备能力
-                message_channel.send_text(device_capability()).await.unwrap();
+                if let Err(e) = message_channel.send_text(device_capability()).await {
+                    tracing::error!(error = %e, "Failed to send device_capability");
+                }
                 // 屏幕尺寸
-                message_channel.send_text(screen_size()).await.unwrap();
+                if let Err(e) = message_channel.send_text(screen_size()).await {
+                    tracing::error!(error = %e, "Failed to send screen_size");
+                }
 
                 debug!("message通道配置发送完成");
             }

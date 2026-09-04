@@ -15,15 +15,16 @@ pub async fn db_init() -> Arc<SqlitePool>{
             .get_or_init(|| async {
                 let db_path = get_path().join("data").join("app.db");
 
-                if !db_path.parent().unwrap().exists() {
-                    fs::create_dir_all(db_path.parent().unwrap()).unwrap();
+                if !db_path.parent().expect("DB path has no parent").exists() {
+                    fs::create_dir_all(db_path.parent().expect("DB path has no parent"))
+                        .expect("Failed to create DB parent directory");
                 }
                 // println!("db_path: {:?}", db_path);
 
                 let db_url = format!("sqlite://{}", db_path.to_string_lossy());
 
                 let connect_options = SqliteConnectOptions::from_str(&db_url)
-                    .unwrap()
+                    .expect("Failed to parse SQLite connection URL")
                     .create_if_missing(true);
 
                 let pool = SqlitePoolOptions::new()

@@ -22,17 +22,21 @@ struct IceCandidatesRequest {
 pub async fn send_ice(ice_candidates: Vec<RTCIceCandidate>) -> Result<()>{
     info!(candidate_count = ice_candidates.len(), "send_ice: 开始发送 ICE candidates");
 
-    let session_id = get_session_id(None).await.unwrap();
+    let session_id = get_session_id(None).await?;
     let url = format!("https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/{}/ice", session_id);
     debug!(url = %url, session_id = %session_id, candidate_count = ice_candidates.len(), "send_ice: 请求URL已构建");
     let client = Client::new();
-    let Authorization = format!("Bearer {}", get_stream_token().await.unwrap());
+    let Authorization = format!("Bearer {}", get_stream_token().await?);
 
     let candidate_count = ice_candidates.len();
     let payload = {
         let cache = ice_candidates;
         let cache:Vec<RTCIceCandidateInit> = cache.iter().map(|c| {
-            return c.to_json().unwrap();
+            return c.to_json()
+                .unwrap_or_else(|e| {
+                    tracing::error!(error = %e, "Failed to convert ICE candidate to JSON");
+                    RTCIceCandidateInit::default()
+                });
         }).collect();
         let candidates: Vec<IceCandidatePayload> = cache.iter().map(|c| IceCandidatePayload {
             candidate: c.candidate.clone(),

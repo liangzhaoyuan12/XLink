@@ -39,8 +39,8 @@ pub struct Console{
 pub async fn get_console() -> Result<Vec<Console>> {
     info!("get_console: 开始获取控制台列表");
     let client = Client::new();
-    let uhs = get_xsts_web_token().await.unwrap().uhs;
-    let web_token = get_xsts_web_token().await.unwrap().web_token;
+    let uhs = get_xsts_web_token().await?.uhs;
+    let web_token = get_xsts_web_token().await?.web_token;
     let Authorization = format!("XBL3.0 x={};{}", uhs, web_token);
     let url = "https://xccs.xboxlive.com/lists/devices?queryCurrentDevice=false&includeStorageDevices=true";
     debug!(url = %url, "get_console: 发送请求");
@@ -51,9 +51,9 @@ pub async fn get_console() -> Result<Vec<Console>> {
         .header("x-xbl-client-name", "XboxApp")
         .header("x-xbl-client-type", "UWA")
         .header("x-xbl-client-version", "39.39.22001.0")
-        .send().await.unwrap();
+        .send().await?;
     let response_code = response.status().as_u16();
-    let response_text = response.text().await.unwrap();
+    let response_text = response.text().await?;
     match response_code {
         200 =>{
             debug!(response_text = %response_text, "get_console: 响应内容");

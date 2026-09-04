@@ -35,10 +35,13 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
         }
     ).to_string();
 
-    control_channel.send_text(authorizationRequest).await.unwrap();
-    control_channel.send_text(gamepad_disconnect()).await.unwrap();
+    control_channel.send_text(authorizationRequest).await
+        .unwrap_or_else(|e| { tracing::error!(error = %e, "Failed to send authorization request"); 0 });
+    control_channel.send_text(gamepad_disconnect()).await
+        .unwrap_or_else(|e| { tracing::error!(error = %e, "Failed to send gamepad_disconnect"); 0 });
     sleep(Duration::from_millis(500)).await;
-    control_channel.send_text(gamepad_connect()).await.unwrap();
+    control_channel.send_text(gamepad_connect()).await
+        .unwrap_or_else(|e| { tracing::error!(error = %e, "Failed to send gamepad_connect"); 0 });
 
     let rx = CONNECT_STATUS_CHANNEL.1.clone();
     let channel_status = CONTROL_CHANNEL_STATUS.clone();
@@ -53,10 +56,12 @@ pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
                     Some(status) = rx.recv() => {
                         if(status == "controller connected") {
                             info!("线程通信: 收到手柄已连接");
-                            control_channel.send_text(gamepad_connect()).await.unwrap();
+                            control_channel.send_text(gamepad_connect()).await
+                                .unwrap_or_else(|e| { tracing::error!(error = %e, "Failed to send gamepad_connect"); 0 });
                         } else if (status == "controller disconnected") {
                             info!("线程通信: 收到手柄已断开");
-                            control_channel.send_text(gamepad_disconnect()).await.unwrap();
+                            control_channel.send_text(gamepad_disconnect()).await
+                                .unwrap_or_else(|e| { tracing::error!(error = %e, "Failed to send gamepad_disconnect"); 0 });
                         }
                     }
                     _ = sleep(Duration::from_secs(1)) => {

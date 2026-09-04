@@ -15,7 +15,7 @@ use tracing::{info, error, debug};
 pub async fn axum_init(shutdown_rx: tokio::sync::oneshot::Receiver<()>) {
     let static_path = get_path().join("static");
     if !static_path.exists() {
-        std::fs::create_dir_all(static_path.clone()).unwrap();
+        std::fs::create_dir_all(static_path.clone()).expect("Failed to create static directory");
     }
 
     let static_service = Router::new()
@@ -42,8 +42,8 @@ pub async fn axum_init(shutdown_rx: tokio::sync::oneshot::Receiver<()>) {
     let addr = "0.0.0.0:3200";
     info!(addr = %addr, "Axum 服务启动");
 
-    let listener = TcpListener::bind(addr).await.unwrap();
-    debug!(addr = %listener.local_addr().unwrap(), "TCP listener 就绪");
+    let listener = TcpListener::bind(addr).await.expect("Failed to bind TCP listener");
+    debug!(addr = %listener.local_addr().expect("Failed to get listener address"), "TCP listener 就绪");
 
     let server = axum::serve(
         listener,

@@ -11,14 +11,14 @@ pub async fn set_volume(volume: u8) {
     }else{
         vol = volume;
     }
-    db_insert("volume", vol.to_string().as_str()).await.unwrap();
+    db_insert("volume", vol.to_string().as_str()).await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save volume"));
 }
 pub async fn get_volume() -> u8 {
     debug!("get_volume 入口");
     let mut vol:u8 = 0;
     match db_select("volume").await {
         Ok(volume) => {
-            vol = volume.value.parse().unwrap();
+            vol = volume.value.parse().unwrap_or(100);
             return vol;
         },
         Err(_) => {

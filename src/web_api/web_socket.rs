@@ -283,9 +283,17 @@ struct ConsoleList {
 }
 async fn get_console_ws() {
     tracing::debug!("get_console_ws: 获取控制台列表");
-    let console = get_console().await.unwrap();
+    let console = get_console().await
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "Failed to get console list");
+            Vec::new()
+        });
     let console_list = ConsoleList { console };
-    let console_str = serde_json::to_string(&console_list).unwrap();
+    let console_str = serde_json::to_string(&console_list)
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "Failed to serialize console list");
+            "{}".to_string()
+        });
     send_config(Config {
         key: "console_list".to_string(),
         value: console_str,
@@ -364,7 +372,11 @@ async fn _get_turn() {
             username: turn.username,
             password: turn.password,
         };
-        let turn_server_str = serde_json::to_string(&_turn_server).unwrap();
+        let turn_server_str = serde_json::to_string(&_turn_server)
+            .unwrap_or_else(|e| {
+                tracing::error!(error = %e, "Failed to serialize turn server config");
+                "{}".to_string()
+            });
         send_config(Config {
             key: "turn_server".to_string(),
             value: turn_server_str,
@@ -387,38 +399,54 @@ async fn _get_turn() {
 use crate::db::db_delete::db_delete_all;
 async fn _db_delete_all() {
     tracing::warn!("_db_delete_all: 清空数据库");
-    db_delete_all().await.unwrap();
+    db_delete_all().await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to delete all database records"));
 }
 // -------------------- 存放非commands指令响应函数 --------------------
 use crate::api::get_session_id::get_session_id;
 async fn save_console_id(console_id: &str) {
     tracing::debug!(console_id = %console_id, "save_console_id");
-    get_session_id(Some(console_id.to_string())).await.unwrap();
+    get_session_id(Some(console_id.to_string())).await
+        .unwrap_or_else(|e| { tracing::error!(error = %e, "Failed to get session_id"); String::new() });
 }
 use crate::media::volume::set_volume;
 async fn save_volume(volume: &str) {
     tracing::debug!(volume = %volume, "save_volume");
-    set_volume(volume.parse::<u8>().unwrap()).await;
+    set_volume(volume.parse::<u8>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "Failed to parse volume");
+        100
+    })).await;
 }
 use crate::web_rtc::code_rate::set_video_code_rate;
 async fn save_video_code_rate(video_code_rate: &str) {
     tracing::debug!(rate = %video_code_rate, "save_video_code_rate");
-    set_video_code_rate(video_code_rate.parse::<u32>().unwrap()).await;
+    set_video_code_rate(video_code_rate.parse::<u32>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "Failed to parse video_code_rate");
+        20 * 1024
+    })).await;
 }
 use crate::web_rtc::code_rate::set_audio_code_rate;
 async fn save_audio_code_rate(audio_code_rate: &str) {
     tracing::debug!(rate = %audio_code_rate, "save_audio_code_rate");
-    set_audio_code_rate(audio_code_rate.parse::<u32>().unwrap()).await;
+    set_audio_code_rate(audio_code_rate.parse::<u32>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "Failed to parse audio_code_rate");
+        64
+    })).await;
 }
 use crate::media::media_ctrl::set_video_available;
 async fn save_video_available(video_available: &str) {
     tracing::debug!(available = %video_available, "save_video_available");
-    set_video_available(video_available.parse::<bool>().unwrap()).await;
+    set_video_available(video_available.parse::<bool>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "Failed to parse video_available");
+        false
+    })).await;
 }
 use crate::media::media_ctrl::set_audio_available;
 async fn save_audio_available(audio_available: &str) {
     tracing::debug!(available = %audio_available, "save_audio_available");
-    set_audio_available(audio_available.parse::<bool>().unwrap()).await;
+    set_audio_available(audio_available.parse::<bool>().unwrap_or_else(|e| {
+        tracing::error!(error = %e, "Failed to parse audio_available");
+        false
+    })).await;
 }
 /**
  * 通信格式:
@@ -430,6 +458,14 @@ async fn save_audio_available(audio_available: &str) {
  */
 async fn save_turn_server(turn_server: &str) {
     tracing::debug!(config = %turn_server, "save_turn_server");
-    let turn_server: turn_server = serde_json::from_str(turn_server).unwrap();
+    let turn_server: turn_server = serde_json::from_str(turn_server)
+        .unwrap_or_else(|e| {
+            tracing::error!(error = %e, "Failed to parse turn_server config");
+            turn_server {
+                server: String::new(),
+                username: String::new(),
+                password: String::new(),
+            }
+        });
     TurnServerConfig::set(&turn_server.server, &turn_server.username, &turn_server.password).await;
 }

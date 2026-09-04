@@ -111,18 +111,18 @@ pub async fn get_sisu_token() -> Result<String> {
     {
         // 检查数据库的sisu_token是否过期
         if let Ok(not_after) = db_select("sisu_token_not_after").await {
-            let not_after:DateTime<Utc> = DateTime::from_str(&not_after.value).unwrap();
+            let not_after:DateTime<Utc> = DateTime::from_str(&not_after.value).expect("invalid datetime format");
             let now = Utc::now();
             if(now < not_after){
                 // 没过期，直接返回
                 info!("get_sisu_token: cache hit, token not expired");
-                return Ok(db_select("sisu_token").await.unwrap().value);
+                return Ok(db_select("sisu_token").await?.value);
             }
         }
     }
     info!("get_sisu_token: cache miss or expired, fetching new tokens");
-    get_sisu_and_title_token().await.unwrap();
-    return Ok(db_select("sisu_token").await.unwrap().value);
+    get_sisu_and_title_token().await?;
+    return Ok(db_select("sisu_token").await?.value);
 
 }
 pub async fn get_title_token() -> Result<String> {
@@ -130,18 +130,18 @@ pub async fn get_title_token() -> Result<String> {
     {
         // 检查数据库的sisu_token是否过期
         if let Ok(not_after) = db_select("title_token_not_after").await {
-            let not_after:DateTime<Utc> = DateTime::from_str(&not_after.value).unwrap();
+            let not_after:DateTime<Utc> = DateTime::from_str(&not_after.value).expect("invalid datetime format");
             let now = Utc::now();
             if(now < not_after){
                 // 没过期，直接返回
                 info!("get_title_token: cache hit, token not expired");
-                return Ok(db_select("title_token").await.unwrap().value);
+                return Ok(db_select("title_token").await?.value);
             }
         }
     }
     info!("get_title_token: cache miss or expired, fetching new tokens");
-    get_sisu_and_title_token().await.unwrap();
-    return Ok(db_select("title_token").await.unwrap().value);
+    get_sisu_and_title_token().await?;
+    return Ok(db_select("title_token").await?.value);
 }
 pub async fn get_sisu_device_token() -> Result<String> {
     info!("get_sisu_device_token: entering");
@@ -157,27 +157,27 @@ pub async fn get_sisu_user_token() -> Result<String> {
     info!("get_sisu_user_token: entering");
     {
         if let Ok(sisu_user_token_not_after) = db_select("sisu_user_token_not_after").await {
-            let not_after:DateTime<Utc> = DateTime::from_str(&sisu_user_token_not_after.value).unwrap();
+            let not_after:DateTime<Utc> = DateTime::from_str(&sisu_user_token_not_after.value).expect("invalid datetime format");
             let now = Utc::now();
             if(now < not_after){
                 // 没过期，直接返回
                 info!("get_sisu_user_token: cache hit, token not expired");
-                return Ok(db_select("sisu_user_token").await.unwrap().value);
+                return Ok(db_select("sisu_user_token").await?.value);
             }
         }
     }
     info!("get_sisu_user_token: cache miss or expired, fetching new tokens");
-    get_sisu_and_title_token().await.unwrap();
-    return Ok(db_select("sisu_user_token").await.unwrap().value);
+    get_sisu_and_title_token().await?;
+    return Ok(db_select("sisu_user_token").await?.value);
 }
 // 用于过期时重新获取token
 async fn get_sisu_and_title_token() -> Result<()> {
     info!("get_sisu_and_title_token: entering, fetching new tokens");
-    let access_token = format!("t={}", get_user_token().await.unwrap());
+    let access_token = format!("t={}", get_user_token().await?);
     let payload = payload {
         AccessToken: access_token, // 这里是用户token
         AppId: "000000004c20a908".to_string(),
-        DeviceToken: get_device_token().await.unwrap(),
+        DeviceToken: get_device_token().await?,
         SandBox: "RETAIL".to_string(),
         SiteName: "user.auth.xboxlive.com".to_string(),
         UseModernGamertag: true,
@@ -186,11 +186,11 @@ async fn get_sisu_and_title_token() -> Result<()> {
             alg: "ES256".to_string(),
             kty: "EC".to_string(),
             crv: "P-256".to_string(),
-            x: JWT_INSTANCE.get().unwrap().x_b64.clone(),
-            y: JWT_INSTANCE.get().unwrap().y_b64.clone(),
+            x: JWT_INSTANCE.get().expect("JWT not initialized").x_b64.clone(),
+            y: JWT_INSTANCE.get().expect("JWT not initialized").y_b64.clone(),
         }
     };
-    let body = serde_json::to_string(&payload).unwrap();
+    let body = serde_json::to_string(&payload)?;
 
     let client = Client::new();
     let response = client.post("https://sisu.xboxlive.com/authorize")
@@ -198,22 +198,22 @@ async fn get_sisu_and_title_token() -> Result<()> {
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
         .header("Signature", get_signature("https://sisu.xboxlive.com/authorize", "", &body))
         .body(body)
-        .send().await.unwrap();
+        .send().await?;
 
     let response_code = response.status().as_u16();
-    let response_body = response.text().await.unwrap();
+    let response_body = response.text().await?;
 
     debug!(response_code, body_len = response_body.len(), "get_sisu_and_title_token: HTTP response received");
     match response_code {
         200 => {
-            let response_structure:XboxAuthResponse = serde_json::from_str(&response_body).unwrap();
-            db_insert("title_token", &response_structure.TitleToken.Token).await.unwrap();
-            db_insert("title_token_not_after", &response_structure.TitleToken.NotAfter).await.unwrap();
-            db_insert("sisu_token", &response_structure.AuthorizationToken.Token).await.unwrap();
-            db_insert("sisu_token_not_after", &response_structure.AuthorizationToken.NotAfter).await.unwrap();
-            if let Some(ref dt) = response_structure.DeviceToken { db_insert("sisu_device_token", dt).await.unwrap(); }
-            db_insert("sisu_user_token", &response_structure.UserToken.Token).await.unwrap();
-            db_insert("sisu_user_token_not_after", &response_structure.UserToken.NotAfter).await.unwrap();
+            let response_structure:XboxAuthResponse = serde_json::from_str(&response_body)?;
+            db_insert("title_token", &response_structure.TitleToken.Token).await?;
+            db_insert("title_token_not_after", &response_structure.TitleToken.NotAfter).await?;
+            db_insert("sisu_token", &response_structure.AuthorizationToken.Token).await?;
+            db_insert("sisu_token_not_after", &response_structure.AuthorizationToken.NotAfter).await?;
+            if let Some(ref dt) = response_structure.DeviceToken { db_insert("sisu_device_token", dt).await?; }
+            db_insert("sisu_user_token", &response_structure.UserToken.Token).await?;
+            db_insert("sisu_user_token_not_after", &response_structure.UserToken.NotAfter).await?;
             info!("get_sisu_and_title_token: succeeded, all tokens stored");
             return Ok(());
         }

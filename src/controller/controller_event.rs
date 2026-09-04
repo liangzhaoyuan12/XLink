@@ -33,9 +33,9 @@ pub fn handle_controller_event(shutdown: Arc<AtomicBool>) {
     });
     let offline_time = offline_time * 60;
 
-    let sdl_context = sdl2::init().unwrap();
-    let controller_subsystem = sdl_context.game_controller().unwrap();
-    let mut event_pump = sdl_context.event_pump().unwrap();
+    let sdl_context = sdl2::init().expect("Failed to initialize SDL2");
+    let controller_subsystem = sdl_context.game_controller().expect("Failed to get game controller subsystem");
+    let mut event_pump = sdl_context.event_pump().expect("Failed to get SDL2 event pump");
 
     let last_event_time = Arc::new(std::sync::Mutex::new(Instant::now()));
 
@@ -45,13 +45,13 @@ pub fn handle_controller_event(shutdown: Arc<AtomicBool>) {
         loop {
             sleep(Duration::from_secs(1)).await;
             if get_session_id_status() {
-                let elapsed = time_for_async.lock().unwrap().elapsed();
+                let elapsed = time_for_async.lock().expect("Mutex poisoned").elapsed();
                 if elapsed > Duration::from_secs(offline_time) {
                     info!(minutes = offline_time / 60, "手柄长时间无事件, 结束串流");
                     close().await;
                 }
             } else {
-                *time_for_async.lock().unwrap() = Instant::now();
+                *time_for_async.lock().expect("Mutex poisoned") = Instant::now();
             }
         }
     });

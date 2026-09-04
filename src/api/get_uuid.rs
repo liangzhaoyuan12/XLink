@@ -24,7 +24,7 @@ pub async fn get_uuid() ->UUID {
     } else {
         uuid_structure.uuid_device_id = Uuid::new_v4().to_string();
         info!("get_uuid: generating new uuid_device_id");
-        db_insert("uuid_device_id", &uuid_structure.uuid_device_id).await.unwrap();
+        db_insert("uuid_device_id", &uuid_structure.uuid_device_id).await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save uuid_device_id"));
     }
     if let Ok(config) = db_select("uuid_serial_number").await {
         debug!("get_uuid: uuid_serial_number loaded from database");
@@ -32,7 +32,7 @@ pub async fn get_uuid() ->UUID {
     } else {
         uuid_structure.uuid_serial_number = Uuid::new_v4().to_string();
         info!("get_uuid: generating new uuid_serial_number");
-        db_insert("uuid_serial_number", &uuid_structure.uuid_serial_number).await.unwrap();
+        db_insert("uuid_serial_number", &uuid_structure.uuid_serial_number).await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save uuid_serial_number"));
     }
     debug!(device_id = %uuid_structure.uuid_device_id, serial_number = %uuid_structure.uuid_serial_number, "get_uuid: returning UUID structure");
     return uuid_structure;

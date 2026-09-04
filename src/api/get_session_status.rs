@@ -15,21 +15,21 @@ struct response {
 pub async fn get_session_status() -> Result<()> {
     info!("get_session_status: entering");
     let client = Client::new();
-    let session_id = get_session_id(None).await.unwrap();
+    let session_id = get_session_id(None).await?;
     let url = format!("https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/{}/state",session_id);
-    let Authorization = format!("Bearer {}",get_stream_token().await.unwrap());
+    let Authorization = format!("Bearer {}",get_stream_token().await?);
 
     loop {
         let response = client.get(&url)
         .header("Content-Type", "application/json")
         .header("Authorization", &Authorization)
-        .send().await.unwrap();
+        .send().await?;
         let response_code = response.status().as_u16();
-        let response_text = response.text().await.unwrap();
+        let response_text = response.text().await?;
 
         match  response_code{
             200 => {
-                let response: response = serde_json::from_str(&response_text).unwrap();
+                let response: response = serde_json::from_str(&response_text)?;
                 if(response.state == "Provisioned"){
                     info!(state = %response.state, "会话已就绪 (Provisioned)");
                     return Ok(());

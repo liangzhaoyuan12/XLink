@@ -28,7 +28,7 @@ pub async fn check_status(peer_connection: &RTCPeerConnection) {
             }
             RTCPeerConnectionState::Connected => {
                 info!("🔗 连接成功");
-                *status_clone.lock().unwrap() = true;
+                *status_clone.lock().expect("Mutex poisoned") = true;
             }
             RTCPeerConnectionState::Connecting => {
                 info!("🔄 连接中");
@@ -43,7 +43,7 @@ pub async fn check_status(peer_connection: &RTCPeerConnection) {
         return Box::pin(async {});
     }));
     loop {
-        if(*status.lock().unwrap()){
+        if(*status.lock().expect("Mutex poisoned")){
             info!("🔗 连接成功");
             break;
         }

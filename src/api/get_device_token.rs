@@ -60,8 +60,8 @@ impl AuthRequest {
                     alg: "ES256".to_string(),
                     kty: "EC".to_string(),
                     crv: "P-256".to_string(),
-                    x: JWT_INSTANCE.get().unwrap().x_b64.to_string(),
-                    y: JWT_INSTANCE.get().unwrap().y_b64.to_string(),
+                    x: JWT_INSTANCE.get().expect("JWT not initialized").x_b64.to_string(),
+                    y: JWT_INSTANCE.get().expect("JWT not initialized").y_b64.to_string(),
                 },
             },
             RelyingParty: "http://auth.xboxlive.com".to_string(),
@@ -94,7 +94,7 @@ pub async fn get_device_token() -> Result<String> {
             if(now < expiry){
                 // 没过期，直接返回
                 tracing::debug!("get_device_token: 缓存命中，token 未过期");
-                return Ok(db_select("device_token").await.unwrap().value);
+                return Ok(db_select("device_token").await?.value);
             }
         }
     }
@@ -124,8 +124,8 @@ pub async fn get_device_token() -> Result<String> {
     match response_code {
         200 => {
             let token:response_token = serde_json::from_str(&response_text)?;
-            db_insert("device_token", &token.Token).await.unwrap();
-            db_insert("device_token_not_after", &token.NotAfter).await.unwrap();
+            db_insert("device_token", &token.Token).await?;
+            db_insert("device_token_not_after", &token.NotAfter).await?;
             return Ok(token.Token);
         }
         // 403 => {

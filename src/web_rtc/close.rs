@@ -20,7 +20,7 @@ pub async fn close() {
 
     // 关闭peerConnection
     if let Some(peer_conn) = PEER_CONNECTION.lock().await.take() {
-        peer_conn.close().await.unwrap();
+        peer_conn.close().await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to close peer connection"));
     }
     let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
     audio_track_status.store(false, Ordering::SeqCst);

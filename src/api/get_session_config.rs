@@ -42,23 +42,23 @@ struct Srtp {
 pub async fn get_session_config() -> Result<session_config>{
     info!("get_session_config: 开始获取会话配置");
     // 等待会话状态为Provisioned
-    get_session_status().await.unwrap();
+    get_session_status().await?;
     let client = Client::new();
-    let session_id = get_session_id(None).await.unwrap();
+    let session_id = get_session_id(None).await?;
     let url = format!("https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/{}/configuration",session_id);
     debug!(url = %url, session_id = %session_id, "get_session_config: 请求URL已构建");
-    let Authorization = format!("Bearer {}",get_stream_token().await.unwrap());
+    let Authorization = format!("Bearer {}",get_stream_token().await?);
 
     let response = client.get(url)
         .header("Content-Type", "application/json")
         .header("Authorization", Authorization)
-        .send().await.unwrap();
+        .send().await?;
     let response_code = response.status().as_u16();
-    let response_text = response.text().await.unwrap();
+    let response_text = response.text().await?;
     match response_code {
         200 => {
             debug!(response_text = %response_text, "get_session_config: 响应内容");
-            let response: response = serde_json::from_str(&response_text).unwrap();
+            let response: response = serde_json::from_str(&response_text)?;
             let session_config = session_config{
                 ipv4_address: response.serverDetails.ipV4Address,
                 ipv4_port: response.serverDetails.ipV4Port,

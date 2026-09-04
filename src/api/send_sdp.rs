@@ -9,10 +9,10 @@ use tracing::{info, debug, error};
 pub async fn send_sdp(sdp: String) -> Result<()> {
     info!("send_sdp: 开始发送 SDP offer");
     let client = Client::new();
-    let stream_token = get_stream_token().await.unwrap();
+    let stream_token = get_stream_token().await?;
     let Authorization = format!("Bearer {}", stream_token);
 
-    let session_id = get_session_id(None).await.unwrap();
+    let session_id = get_session_id(None).await?;
     let url = format!("https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/{session_id}/sdp");
     debug!(url = %url, session_id = %session_id, "send_sdp: 请求URL已构建");
 //     let payload = format!(r#"{{
@@ -91,7 +91,7 @@ pub async fn send_sdp(sdp: String) -> Result<()> {
         .header("Content-Type", "application/json")
         .header("Authorization", Authorization)
         .body(payload.to_string())
-        .send().await.unwrap();
+        .send().await?;
     let response_code = response.status().as_u16();
     if (response_code < 200 || response_code > 299) {
         error!(response_code = response_code, "send_sdp: 发送 SDP 失败");

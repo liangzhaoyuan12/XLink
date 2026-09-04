@@ -50,7 +50,7 @@ pub static PEER_CONNECTION: Lazy<Arc<Mutex<Option<RTCPeerConnection>>>> = Lazy::
 
 pub async fn init() -> Result<()> {
     // 等待主机就绪
-    get_session_status().await.unwrap();
+    get_session_status().await?;
 
     // 设置stun和turn服务器(turn服务器暂未实现)
     let mut ice_servers = Vec::<RTCIceServer>::new();
@@ -183,7 +183,7 @@ pub async fn init() -> Result<()> {
         .with_media_engine(media_engine)
         .build();
 
-    let peer_connection = api.new_peer_connection(peer_config).await.unwrap();
+    let peer_connection = api.new_peer_connection(peer_config).await?;
 
     // 分离音频和视频, 并将音频和视频发送到指定的IP和端口
     // 生成sdp文件
@@ -193,13 +193,13 @@ pub async fn init() -> Result<()> {
     peer_connection.add_transceiver_from_kind(RTPCodecType::Audio, Some(RTCRtpTransceiverInit{
         direction: RTCRtpTransceiverDirection::Recvonly,
         send_encodings: vec![],
-    })).await.unwrap();
+    })).await?;
 
     // 视频只接收
     peer_connection.add_transceiver_from_kind(RTPCodecType::Video, Some(RTCRtpTransceiverInit{
         direction: RTCRtpTransceiverDirection::Recvonly,
         send_encodings: vec![],
-    })).await.unwrap();
+    })).await?;
 
     // 设置4个数据通道
     let channel_config = RTCDataChannelInit {
@@ -207,20 +207,20 @@ pub async fn init() -> Result<()> {
         protocol: Some("1.0".to_string()),
         ..Default::default()
     };
-    let input_channel = peer_connection.create_data_channel("input", Some(channel_config)).await.unwrap();
+    let input_channel = peer_connection.create_data_channel("input", Some(channel_config)).await?;
     let mut channel_config = RTCDataChannelInit {
         protocol: Some("chatV1".to_string()),
         ..Default::default()
     };
-    let chat_channel = peer_connection.create_data_channel("chat", Some(channel_config.clone())).await.unwrap();
+    let chat_channel = peer_connection.create_data_channel("chat", Some(channel_config.clone())).await?;
     channel_config.protocol = Some("controlV1".to_string());
-    let control_channel = peer_connection.create_data_channel("control", Some(channel_config.clone())).await.unwrap();
+    let control_channel = peer_connection.create_data_channel("control", Some(channel_config.clone())).await?;
     channel_config.protocol = Some("messageV1".to_string());
-    let message_channel = peer_connection.create_data_channel("message", Some(channel_config)).await.unwrap();
+    let message_channel = peer_connection.create_data_channel("message", Some(channel_config)).await?;
 
 
     // 设置本地的sdp
-    let sdp_offer = peer_connection.create_offer(None).await.unwrap();
+    let sdp_offer = peer_connection.create_offer(None).await?;
     let sdp_str = sdp_offer.sdp;
 
     // 临时暂停码率设置
@@ -246,10 +246,10 @@ pub async fn init() -> Result<()> {
 
     // debug!("SDP Offer:\n{}", sdp_str);
     // let sdp_offer = RTCSessionDescription::offer(sdp_str.clone()).unwrap();
-    peer_connection.set_local_description(peer_connection.create_offer(None).await.unwrap()).await.unwrap();
+    peer_connection.set_local_description(peer_connection.create_offer(None).await?).await?;
 
     
-    send_sdp(sdp_str).await.unwrap();
+    send_sdp(sdp_str).await?;
 
     info!("SDP sent to server");
     // 等待两秒, 为了确保服务器已经收到SDP
@@ -274,8 +274,8 @@ pub async fn init() -> Result<()> {
         }
     }
     
-    let remote_description = RTCSessionDescription::answer(remote_sdp).unwrap();
-    peer_connection.set_remote_description(remote_description).await.unwrap();
+    let remote_description = RTCSessionDescription::answer(remote_sdp)?;
+    peer_connection.set_remote_description(remote_description).await?;
 
     info!("SDP exchange completed");
     // 监听ice_candidate事件
@@ -295,7 +295,7 @@ pub async fn init() -> Result<()> {
 
     // 发送ice_candidate
     // 发送本地可用的IP和端口
-    send_ice(ice_candidates.lock().await.clone()).await.unwrap();
+    send_ice(ice_candidates.lock().await.clone()).await?;
 
     // 设置远程ICECandidates
     loop {

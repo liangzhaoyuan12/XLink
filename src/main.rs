@@ -30,7 +30,7 @@ fn main() {
     logging::init();
     info!("程序启动");
 
-    ring::default_provider().install_default().unwrap();
+    ring::default_provider().install_default().expect("Failed to install default crypto provider");
     GLOBAL_RUNTIME.block_on(async_main());
 }
 

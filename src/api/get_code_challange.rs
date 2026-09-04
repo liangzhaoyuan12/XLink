@@ -18,7 +18,8 @@ impl CodeChallenge {
         // 尝试从数据库读取已有的 code_challenge
         if let Ok(config) = db_select("code_challenge_value").await {
             tracing::debug!("CodeChallenge: 从数据库加载已有 challenge");
-            let verifier = db_select("code_challenge_verifier").await.unwrap().value;
+            let verifier = db_select("code_challenge_verifier").await
+                .expect("Failed to load code_challenge_verifier").value;
             return CodeChallenge {
                 value: config.value,
                 method: "S256".to_string(),
@@ -44,9 +45,9 @@ impl CodeChallenge {
         debug!(verifier = %code_verifier, challenge = %code_challenge, "Code Challenge 已生成");
 
         // 写入数据库
-        db_insert("code_challenge_value", &code_challenge).await.unwrap();
-        db_insert("code_challenge_method", "S256").await.unwrap();
-        db_insert("code_challenge_verifier", &code_verifier).await.unwrap();
+        db_insert("code_challenge_value", &code_challenge).await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save code_challenge_value"));
+        db_insert("code_challenge_method", "S256").await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save code_challenge_method"));
+        db_insert("code_challenge_verifier", &code_verifier).await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save code_challenge_verifier"));
 
         CodeChallenge {
             value: code_challenge,

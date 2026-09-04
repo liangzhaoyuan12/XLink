@@ -26,8 +26,8 @@ use once_cell::sync::OnceCell;
 pub static JWT_INSTANCE: OnceCell<Jwt> = OnceCell::new();
 pub async fn jwt_init() {
     info!("jwt_init: 开始初始化 JWT");
-    let jwt = load_or_generate_jwt().await.unwrap();
-    JWT_INSTANCE.set(jwt).unwrap();
+    let jwt = load_or_generate_jwt().await.expect("Failed to load or generate JWT");
+    JWT_INSTANCE.set(jwt).expect("Failed to set JWT instance");
     info!("jwt_init: JWT 初始化完成");
 }
 /// 尝试从数据库加载 JWT，如果不存在则生成新的并保存
@@ -43,8 +43,8 @@ async fn load_or_generate_jwt() -> Result<Jwt> {
         let verify_key = signing_key.verifying_key().clone();
 
         let encoded_point = verify_key.to_encoded_point(false);
-        let x_b64 = URL_SAFE.encode(encoded_point.x().unwrap());
-        let y_b64 = URL_SAFE.encode(encoded_point.y().unwrap());
+        let x_b64 = URL_SAFE.encode(encoded_point.x().expect("Encoded point has no x coordinate"));
+        let y_b64 = URL_SAFE.encode(encoded_point.y().expect("Encoded point has no y coordinate"));
 
         return Ok(Jwt {
             signing_key,
@@ -63,8 +63,8 @@ async fn load_or_generate_jwt() -> Result<Jwt> {
     let verify_key = signing_key.verifying_key().clone();
     let encoded_point = verify_key.to_encoded_point(false);
 
-    let x_b64 = URL_SAFE.encode(encoded_point.x().unwrap());
-    let y_b64 = URL_SAFE.encode(encoded_point.y().unwrap());
+    let x_b64 = URL_SAFE.encode(encoded_point.x().expect("Encoded point has no x coordinate"));
+    let y_b64 = URL_SAFE.encode(encoded_point.y().expect("Encoded point has no y coordinate"));
     let d_b64 = URL_SAFE.encode(signing_key.to_bytes());
 
     // 写入数据库

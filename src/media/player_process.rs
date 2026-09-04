@@ -37,7 +37,7 @@ impl PlayerManager {
 
         match media_type {
             MediaType::Video => {
-                path_str = VIDEO_SDP_PATH.to_str().unwrap().to_string();
+                path_str = VIDEO_SDP_PATH.to_str().expect("Invalid video SDP path").to_string();
                 ffplay_args.push("-protocol_whitelist".into());
                 ffplay_args.push("file,udp,rtp".into());
                 ffplay_args.push("-i".into());
@@ -45,7 +45,7 @@ impl PlayerManager {
                 ffplay_args.push("-fs".into()); // 全屏
             }
             MediaType::Audio => {
-                path_str = AUDIO_SDP_PATH.to_str().unwrap().to_string();
+                path_str = AUDIO_SDP_PATH.to_str().expect("Invalid audio SDP path").to_string();
                 let volume = get_volume().await.to_string();
                 ffplay_args.push("-protocol_whitelist".into());
                 ffplay_args.push("file,udp,rtp".into());
@@ -63,7 +63,7 @@ impl PlayerManager {
             .stderr(Stdio::null())
             .spawn()?; // 非阻塞启动
 
-        let mut list = self.processes.lock().unwrap();
+        let mut list = self.processes.lock().expect("Mutex poisoned");
         list.push(child);
 
         Ok(())
@@ -71,7 +71,7 @@ impl PlayerManager {
 
     pub async fn stop_all(&self) {
         info!("player_process: 停止所有播放器");
-        let mut list = self.processes.lock().unwrap();
+        let mut list = self.processes.lock().expect("Mutex poisoned");
         for child in &mut *list {
             let _ = child.kill();
         }

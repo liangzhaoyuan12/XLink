@@ -42,7 +42,7 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
         AppId: "000000004c20a908".to_string(),
         TitleId: "328178078".to_string(),
         RedirectUri: "ms-xal-000000004c20a908://auth".to_string(),
-        DeviceToken: get_device_token().await.unwrap(),
+        DeviceToken: get_device_token().await?,
         Sandbox: "RETAIL".to_string(),
         TokenType: "code".to_string(),
         Offers: vec!["service::user.auth.xboxlive.com::MBI_SSL".to_string()],
@@ -53,7 +53,7 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
             state: get_random_state(),
         }
     };
-    let body = serde_json::to_string(&body).unwrap();
+    let body = serde_json::to_string(&body)?;
     // 签名
     let signature = get_signature("https://sisu.xboxlive.com/authenticate", "", &body);
 
@@ -77,7 +77,7 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
             sisu_redirect__url = sisu_response.MsaOauthRedirect;
             // let sisu_x_sessionid = sisu_response.headers.x_sessionid;
             debug!(url = %sisu_redirect__url, "Sisu 登录重定向 URL");
-            db_insert("sisu_redirect_uri", &sisu_redirect__url).await.unwrap();
+            db_insert("sisu_redirect_uri", &sisu_redirect__url).await?;
             // db_insert("sisu_x_sessionid", &sisu_x_sessionid).await.unwrap();
         },
         _ => {

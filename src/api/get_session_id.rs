@@ -52,19 +52,19 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
     info!("get_session_id: entering");
     let mut host_id = host_id;
     if(host_id.clone().is_some()) {
-        debug!(host_id = %host_id.clone().unwrap(), "get_session_id: storing host_id in database");
-        db_insert("host_id", &host_id.clone().unwrap()).await.unwrap();
+        debug!(host_id = %host_id.as_ref().expect("host_id should be Some"), "get_session_id: storing host_id in database");
+        db_insert("host_id", host_id.as_ref().expect("host_id should be Some")).await?;
     }
     if(host_id.is_none()){
         let mut _host_id = String::new();
         if(get_session_id_status()){
             // 判断是否已经处于开启对话的状态, 开启了则返回现在的session_id
             info!("get_session_id: session already active, returning cached session_id");
-            return Ok(db_select("session_id").await.unwrap().value);
+            return Ok(db_select("session_id").await?.value);
         } else if(db_select("host_id").await.is_ok()) {
             // 增加判断数据库是否存在host_id
             // 会话未开启, 但是已存储host_id, 则根据存储的host_id获取session_id
-            _host_id = db_select("host_id").await.unwrap().value;
+            _host_id = db_select("host_id").await?.value;
             info!(host_id = %_host_id, "get_session_id: session not active but host_id found in database");
         } else {
             // 会话为开启, 且数据库不存在host_id, 则返回错误
@@ -73,7 +73,7 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
         }
         host_id = Some(_host_id);
     }
-    let host_id = host_id.unwrap();
+    let host_id = host_id.expect("host_id must be Some at this point");
     debug!(host_id = %host_id, "获取 session ID");
     
 
@@ -131,11 +131,11 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
         serverId: host_id,
         fallbackRegionNames: vec![],
     };
-    let payload = serde_json::to_string(&payload).unwrap();
+    let payload = serde_json::to_string(&payload)?;
 
     let client = Client::new();
 
-    let stream_token = get_stream_token().await.unwrap();
+    let stream_token = get_stream_token().await?;
     let Authorization = format!("Bearer {stream_token}");
 
     let response = client.post("https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/play")
@@ -143,18 +143,18 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
         .header("X-MS-Device-Info", device_info)
         .header("Authorization", Authorization)
         .body(payload)
-        .send().await.unwrap();
+        .send().await?;
     let response_code = response.status().as_u16();
-    let response_text = response.text().await.unwrap();
+    let response_text = response.text().await?;
 
     debug!(response = %response_text, "获取 session ID 响应");
     match response_code {
         200..=299 => {
-            let response:response = serde_json::from_str(&response_text).unwrap();
+            let response:response = serde_json::from_str(&response_text)?;
             let session_id = response.sessionId;
             // 将session_status设置为true, 证明数据库的session_id有效
             set_session_id_status(true);
-            db_insert("session_id", &session_id).await.unwrap();
+            db_insert("session_id", &session_id).await?;
             info!(session_id = %session_id, "get_session_id: succeeded, session_id stored");
             return Ok(session_id);
         }

@@ -26,8 +26,8 @@ impl TurnServerConfig {
     
     pub async fn set(server: &str, username: &str, password: &str) {
         debug!(server = %server, "TurnServerConfig::set: 保存 TURN 配置");
-        db_insert("turn_server", server).await.unwrap();
-        db_insert("turn_username", username).await.unwrap();
-        db_insert("turn_password", password).await.unwrap();
+        db_insert("turn_server", server).await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save turn_server config"));
+        db_insert("turn_username", username).await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save turn_username config"));
+        db_insert("turn_password", password).await.unwrap_or_else(|e| tracing::error!(error = %e, "Failed to save turn_password config"));
     }
 }

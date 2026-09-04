@@ -62,27 +62,27 @@ pub async fn get_xsts_web_token() -> Result<xsts_web_token> {
                 // 没过期，直接返回
                 return Ok(
                     xsts_web_token{
-                        web_token: db_select("xsts_web_token").await.unwrap().value,
-                        uhs: db_select("xsts_web_token_uhs").await.unwrap().value,
+                        web_token: db_select("xsts_web_token").await?.value,
+                        uhs: db_select("xsts_web_token_uhs").await?.value,
                     }
                 );
             }
         }
     }
-    let title_token = get_title_token().await.unwrap();
+    let title_token = get_title_token().await?;
     let client = Client::new();
     let body = payload{
         Properties: Properties{
             SandboxId: "RETAIL".to_string(),
-            DeviceToken: get_sisu_device_token().await.unwrap(),
+            DeviceToken: get_sisu_device_token().await?,
             TitleToken: title_token,
-            UserTokens: vec![get_sisu_user_token().await.unwrap()],
+            UserTokens: vec![get_sisu_user_token().await?],
         },
         RelyingParty: "http://xboxlive.com".to_string(),
         TokenType: "JWT".to_string(),
     };
 
-    let body = serde_json::to_string(&body).unwrap();
+    let body = serde_json::to_string(&body)?;
     debug!(body = %body, "XSTS 请求体");
     
     // let auth_token = get_sisu_token().await.unwrap();
@@ -95,16 +95,16 @@ pub async fn get_xsts_web_token() -> Result<xsts_web_token> {
         .header("Signature", signature)
         // .header("Content-Type", "application/json")
         .body(body)
-        .send().await.unwrap();
+        .send().await?;
     let response_code = response.status().as_u16();
-    let response_text = response.text().await.unwrap();
+    let response_text = response.text().await?;
 
     match response_code {
         200 => {
-            let token: response = serde_json::from_str(&response_text).unwrap();
-            db_insert("xsts_web_token", &token.Token).await.unwrap();
-            db_insert("xsts_web_token_not_after", &token.NotAfter).await.unwrap();
-            db_insert("xsts_web_token_uhs", &token.DisplayClaims.xui[0].uhs).await.unwrap();
+            let token: response = serde_json::from_str(&response_text)?;
+            db_insert("xsts_web_token", &token.Token).await?;
+            db_insert("xsts_web_token_not_after", &token.NotAfter).await?;
+            db_insert("xsts_web_token_uhs", &token.DisplayClaims.xui[0].uhs).await?;
             return Ok(xsts_web_token{
                 web_token: token.Token,
                 uhs: token.DisplayClaims.xui[0].uhs.clone(),
@@ -125,24 +125,24 @@ pub async fn get_xsts_stream_token() -> Result<String> {
             let now = Utc::now();
             if(now < expiry){
                 // 没过期，直接返回
-                return Ok(db_select("xsts_stream_token").await.unwrap().value);
+                return Ok(db_select("xsts_stream_token").await?.value);
             }
         }
     }
-    let title_token = get_title_token().await.unwrap();
+    let title_token = get_title_token().await?;
     let client = Client::new();
     let body = payload{
         Properties: Properties{
             SandboxId: "RETAIL".to_string(),
-            DeviceToken: get_sisu_device_token().await.unwrap(),
+            DeviceToken: get_sisu_device_token().await?,
             TitleToken: title_token,
-            UserTokens: vec![get_sisu_user_token().await.unwrap()],
+            UserTokens: vec![get_sisu_user_token().await?],
         },
         RelyingParty: "http://gssv.xboxlive.com/".to_string(),
         TokenType: "JWT".to_string(),
     };
 
-    let body = serde_json::to_string(&body).unwrap();
+    let body = serde_json::to_string(&body)?;
     
     let signature = get_signature("https://xsts.auth.xboxlive.com/xsts/authorize", "", &body);
 
@@ -152,15 +152,15 @@ pub async fn get_xsts_stream_token() -> Result<String> {
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
         .header("Signature", signature)
         .body(body)
-        .send().await.unwrap();
+        .send().await?;
     let response_code = response.status().as_u16();
-    let response_text = response.text().await.unwrap();
+    let response_text = response.text().await?;
 
     match response_code {
         200 => {
-            let token: response = serde_json::from_str(&response_text).unwrap();
-            db_insert("xsts_stream_token", &token.Token).await.unwrap();
-            db_insert("xsts_stream_token_not_after", &token.NotAfter).await.unwrap();
+            let token: response = serde_json::from_str(&response_text)?;
+            db_insert("xsts_stream_token", &token.Token).await?;
+            db_insert("xsts_stream_token_not_after", &token.NotAfter).await?;
             return Ok(token.Token);
         }
         _ => {
