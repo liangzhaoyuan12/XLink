@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{api::{get_code_challange::CodeChallenge, get_device_token::get_device_token, get_random_state::get_random_state, get_signature::get_signature}, db::db_insert::db_insert};
+use tracing::{debug, error};
 
 // body 结构体
 #[derive(Serialize, Deserialize, Debug)]
@@ -35,15 +36,13 @@ struct Response {
 
 
 use reqwest::Client;
-use tracing::info;
-use crate::http_client::HTTP_CLIENT;
 
 pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>> {
     let body = AuthBody{
         AppId: "000000004c20a908".to_string(),
         TitleId: "328178078".to_string(),
         RedirectUri: "ms-xal-000000004c20a908://auth".to_string(),
-        DeviceToken: get_device_token().await?,
+        DeviceToken: get_device_token().await.unwrap(),
         Sandbox: "RETAIL".to_string(),
         TokenType: "code".to_string(),
         Offers: vec!["service::user.auth.xboxlive.com::MBI_SSL".to_string()],
@@ -54,11 +53,11 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
             state: get_random_state(),
         }
     };
-    let body = serde_json::to_string(&body)?;
+    let body = serde_json::to_string(&body).unwrap();
     // 签名
     let signature = get_signature("https://sisu.xboxlive.com/authenticate", "", &body);
 
-    let client = HTTP_CLIENT.clone();
+    let client = Client::new();
     let response = client.post("https://sisu.xboxlive.com/authenticate")
         .header("x-xbl-contract-version", "1")
         .header("Cache-Control", "no-store, must-revalidate, no-cache")
@@ -69,7 +68,7 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
     let response_code :u16 = response.status().as_u16();
     let response_text = response.text().await?;
 
-    info!("sisu response: {}", response_text);
+    debug!(response = %response_text, "Sisu 认证响应");
 
     let mut  sisu_redirect__url = String::new();
     match response_code {
@@ -77,9 +76,9 @@ pub async fn get_sisu_redirect_url() -> Result<String,Box<dyn std::error::Error>
             let sisu_response:Response = serde_json::from_str(&response_text)?;
             sisu_redirect__url = sisu_response.MsaOauthRedirect;
             // let sisu_x_sessionid = sisu_response.headers.x_sessionid;
-            info!("sisu_redirect_url: {}", sisu_redirect__url);
-            db_insert("sisu_redirect_uri", &sisu_redirect__url).await?;
-            // db_insert("sisu_x_sessionid", &sisu_x_sessionid).await?;
+            debug!(url = %sisu_redirect__url, "Sisu 登录重定向 URL");
+            db_insert("sisu_redirect_uri", &sisu_redirect__url).await.unwrap();
+            // db_insert("sisu_x_sessionid", &sisu_x_sessionid).await.unwrap();
         },
         _ => {
             return Err(format!("sisu 请求失败，状态码: {}", response_code).into());

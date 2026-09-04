@@ -10,7 +10,9 @@ use base64::{engine::general_purpose::URL_SAFE, Engine};
 // false若未启动过则生成随机数并存入静态值中
 static mut status:bool = false;
 static mut value:String = String::new();
+use tracing::debug;
 pub fn get_random_state() -> String {
+    debug!("get_random_state: 生成随机状态值");
     unsafe {
         if (!status) {
         // 没启动过

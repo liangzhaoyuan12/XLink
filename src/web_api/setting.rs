@@ -1,13 +1,13 @@
 use serde::{Deserialize, Serialize};
-use crate::media::volume::{get_volume};
-use crate::web_rtc::code_rate::{get_audio_code_rate, get_video_code_rate};
-use crate::media::media_ctrl::{get_audio_available, get_video_available};
+use tracing::info;
+use crate::media::volume::{get_volume, set_volume};
+use crate::web_rtc::code_rate::{get_audio_code_rate, get_video_code_rate, set_audio_code_rate, set_video_code_rate};
+use crate::media::media_ctrl::{get_audio_available, get_video_available, set_audio_available, set_video_available};
 use crate::web_rtc::turn::TurnServerConfig;
 use axum::Json;
-use crate::controller::reverse::{get_x_reverse, get_y_reverse};
-use crate::web_rtc::off_line_time::{get_off_line_time};
+use crate::controller::reverse::{get_x_reverse, get_y_reverse, set_x_reverse, set_y_reverse};
+use crate::web_rtc::off_line_time::{get_off_line_time, set_off_line_time};
 use crate::db::db_delete::db_delete_all;
-use crate::db::db_insert::db_insert_batch;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Setting {
@@ -31,80 +31,47 @@ struct TurnServer {
     Username: String,
     Password: String,
 }
-pub async fn get_setting() -> Json<Setting> {
-    // 并行查询所有设置项
-    let (
-        volume,
-        video_code_rate,
-        audio_code_rate,
-        video_available,
-        audio_available,
-        x_reverse,
-        y_reverse,
-        off_line_time,
-        turn_config,
-    ) = tokio::join!(
-        get_volume(),
-        get_video_code_rate(),
-        get_audio_code_rate(),
-        get_video_available(),
-        get_audio_available(),
-        get_x_reverse(),
-        get_y_reverse(),
-        get_off_line_time(),
-        TurnServerConfig::get(),
-    );
 
-    let turn_server = match turn_config {
-        Some(config) => TurnServer {
-            Server: config.server,
-            Username: config.username,
-            Password: config.password,
-        },
-        None => TurnServer::default(),
-    };
-
+pub async fn get_setting() -> Json<Setting> { 
+    info!("get_setting 入口");
+    let mut turn_server = TurnServer::default();
+    if let Some(TurnServer) = TurnServerConfig::get().await {
+        turn_server = TurnServer {
+            Server: TurnServer.server,
+            Username: TurnServer.username,
+            Password: TurnServer.password,
+        };
+    }
     let setting = Setting {
-        Volume: volume,
-        VideoCodeRate: video_code_rate,
-        AudioCodeRate: audio_code_rate,
-        VideoAvailable: video_available,
-        AudioAvailable: audio_available,
+        Volume: get_volume().await,
+        VideoCodeRate: get_video_code_rate().await,
+        AudioCodeRate: get_audio_code_rate().await,
+        VideoAvailable: get_video_available().await,
+        AudioAvailable: get_audio_available().await,
         TurnServer: Some(turn_server),
-        X_Axis_Reverse: x_reverse,
-        Y_Axis_Reverse: y_reverse,
-        AutomaticOfflineTime: off_line_time,
+        X_Axis_Reverse: get_x_reverse().await,
+        Y_Axis_Reverse: get_y_reverse().await,
+        AutomaticOfflineTime: get_off_line_time().await,
     };
     return Json(setting);
 }
 
 pub async fn set_setting(Json(payload): Json<Setting>) {
-    // 构建批量键值对，单事务写入
-    let mut pairs: Vec<(&str, String)> = vec![
-        ("volume", payload.Volume.to_string()),
-        ("video_code_rate", payload.VideoCodeRate.to_string()),
-        ("audio_code_rate", payload.AudioCodeRate.to_string()),
-        ("video_available", payload.VideoAvailable.to_string()),
-        ("audio_available", payload.AudioAvailable.to_string()),
-        ("x_reverse", payload.X_Axis_Reverse.to_string()),
-        ("y_reverse", payload.Y_Axis_Reverse.to_string()),
-        ("offline_time", payload.AutomaticOfflineTime.to_string()),
-    ];
-
-    if let Some(turn) = &payload.TurnServer {
-        pairs.push(("turn_server", turn.Server.clone()));
-        pairs.push(("turn_username", turn.Username.clone()));
-        pairs.push(("turn_password", turn.Password.clone()));
+    info!(volume = payload.Volume, video_code_rate = payload.VideoCodeRate, audio_code_rate = payload.AudioCodeRate, "set_setting 入口");
+    set_volume(payload.Volume).await;
+    set_video_code_rate(payload.VideoCodeRate).await;
+    set_audio_code_rate(payload.AudioCodeRate).await;
+    set_video_available(payload.VideoAvailable).await;
+    set_audio_available(payload.AudioAvailable).await;
+    if let Some(turn) = payload.TurnServer{
+        TurnServerConfig::set(&turn.Server, &turn.Username, &turn.Password).await;
     }
-
-    let borrowed_pairs: Vec<(&str, &str)> = pairs.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    if let Err(e) = db_insert_batch(&borrowed_pairs).await {
-        tracing::error!(error = %e, "failed to batch insert settings");
-    }
+    set_x_reverse(payload.X_Axis_Reverse).await;
+    set_y_reverse(payload.Y_Axis_Reverse).await;
+    set_off_line_time(payload.AutomaticOfflineTime).await;
 }
 
 pub async fn logout() {
-    if let Err(e) = db_delete_all().await {
-        tracing::error!(error = %e, "failed to delete all db entries");
-    }
+    info!("logout 入口");
+    db_delete_all().await.unwrap();
 }

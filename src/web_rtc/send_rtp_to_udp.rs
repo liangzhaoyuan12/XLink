@@ -1,5 +1,6 @@
 use webrtc::rtp::{packet::Packet, header::Header};
 use webrtc_util::Marshal;
+use tracing::{debug, error};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use tokio::net::UdpSocket;
@@ -10,7 +11,6 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use crate::get_path::get_path;
 use once_cell::sync::Lazy;
 use std::sync::atomic::Ordering;
-use tracing::{info, error};
 
 // 控制捕获信息不重复打印
 pub static STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
@@ -74,7 +74,7 @@ fn update_sdp_file(sps: &[u8], pps: &[u8]) {
     let original = match read_to_string(&path) {
         Ok(content) => content,
         Err(_) => {
-            info!("⚠️ SDP 文件不存在，跳过写入");
+            error!("⚠️ SDP 文件不存在，跳过写入");
             return;
         }
     };
@@ -105,9 +105,9 @@ fn update_sdp_file(sps: &[u8], pps: &[u8]) {
     };
 
     if let Err(e) = write(path, updated) {
-        info!("❌ 写入 SDP 文件失败: {}", e);
+        error!("❌ 写入 SDP 文件失败: {}", e);
     } else {
-        info!("✅ 已更新 SDP 文件中的 SPS/PPS");
+        debug!("✅ 已更新 SDP 文件中的 SPS/PPS");
     }
 }
 
@@ -117,7 +117,7 @@ pub async fn send_rtp_to_udp(
     payload_type: u8,
     is_video: bool,
 ) {
-    let socket = UdpSocket::bind("0.0.0.0:0").await.expect("failed to bind UDP socket");
+    let socket = UdpSocket::bind("0.0.0.0:0").await.unwrap();
 
     let ssrc = 0x12345678;
     let mut sequence_number: u16 = 1;
@@ -152,18 +152,18 @@ pub async fn send_rtp_to_udp(
                             let sub_nal_type = nalu_data[0] & 0x1F;
                             match sub_nal_type {
                                 7 => {
-                                    let mut sps_lock = sps_cache.lock().expect("sps_cache lock poisoned");
+                                    let mut sps_lock = sps_cache.lock().unwrap();
                                     *sps_lock = Some(nalu_data.to_vec());
                                     if !STATUS.load(Ordering::SeqCst) {
-                                        info!("✅ 从 STAP-A 捕获 SPS");
+                                        debug!("✅ 从 STAP-A 捕获 SPS");
                                     }
                                     STATUS.store(true, Ordering::SeqCst);
                                 }
                                 8 => {
-                                    let mut pps_lock = pps_cache.lock().expect("pps_cache lock poisoned");
+                                    let mut pps_lock = pps_cache.lock().unwrap();
                                     *pps_lock = Some(nalu_data.to_vec());
                                     if !STATUS.load(Ordering::SeqCst) {
-                                        info!("✅ 从 STAP-A 捕获 PPS");
+                                        debug!("✅ 从 STAP-A 捕获 PPS");
                                     }
                                     STATUS.store(true, Ordering::SeqCst);
                                 }
@@ -174,18 +174,18 @@ pub async fn send_rtp_to_udp(
                     } else {
                         match nal_type {
                             7 => {
-                                let mut sps_lock = sps_cache.lock().expect("sps_cache lock poisoned");
+                                let mut sps_lock = sps_cache.lock().unwrap();
                                 *sps_lock = Some(payload.to_vec());
                                 if !STATUS.load(Ordering::SeqCst) {
-                                    info!("✅ 捕获 SPS");
+                                    debug!("✅ 捕获 SPS");
                                 }
                                 STATUS.store(true, Ordering::SeqCst);
                             }
                             8 => {
-                                let mut pps_lock = pps_cache.lock().expect("pps_cache lock poisoned");
+                                let mut pps_lock = pps_cache.lock().unwrap();
                                 *pps_lock = Some(payload.to_vec());
                                 if !STATUS.load(Ordering::SeqCst) {
-                                    info!("✅ 捕获 PPS");
+                                    debug!("✅ 捕获 PPS");
                                 }
                                 STATUS.store(true, Ordering::SeqCst);
                             }
@@ -194,12 +194,12 @@ pub async fn send_rtp_to_udp(
                     }
 
                     // 写入 SDP 文件（只写一次）
-                    let sps_data = sps_cache.lock().expect("sps_cache lock poisoned").clone();
-                    let pps_data = pps_cache.lock().expect("pps_cache lock poisoned").clone();
+                    let sps_data = sps_cache.lock().unwrap().clone();
+                    let pps_data = pps_cache.lock().unwrap().clone();
 
                     if let (Some(sps), Some(pps)) = (sps_data.clone(), pps_data.clone()) {
                         let should_write = {
-                            let mut written_flag = sdp_written.lock().expect("sdp_written lock poisoned");
+                            let mut written_flag = sdp_written.lock().unwrap();
                             if !*written_flag {
                                 *written_flag = true;
                                 true
@@ -218,16 +218,8 @@ pub async fn send_rtp_to_udp(
                 forwarded_packet.header.sequence_number = sequence_number;
                 forwarded_packet.header.ssrc = ssrc;
 
-                let raw_forwarded_packet = match forwarded_packet.marshal() {
-                    Ok(p) => p,
-                    Err(e) => {
-                        error!("failed to marshal RTP packet: {:?}", e);
-                        continue;
-                    }
-                };
-                if let Err(e) = socket.send_to(&raw_forwarded_packet, target_addr).await {
-                    error!("failed to send RTP packet: {:?}", e);
-                }
+                let raw_forwarded_packet = forwarded_packet.marshal().unwrap();
+                socket.send_to(&raw_forwarded_packet, target_addr).await.unwrap();
                 sequence_number = sequence_number.wrapping_add(1);
             }
             Err(err) => {

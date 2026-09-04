@@ -1,27 +1,24 @@
 use crate::db::db_insert::db_insert;
 use crate::db::db_select::db_select;
-use tracing::error;
+use tracing::{info, debug};
 
 pub async fn set_volume(volume: u8) {
+    info!(volume, "set_volume 入口");
     let mut vol:u8 = 0;
     if(volume<0 || volume>100){
-        error!("Volume must be between 0 and 100, got: {volume}");
+        tracing::error!(volume = volume, "Volume must be between 0 and 100");
         vol = 100;
     }else{
         vol = volume;
     }
-    db_insert("volume", vol.to_string().as_str()).await.unwrap_or_else(|e| {
-        tracing::error!(error = %e, "failed to set volume");
-    });
+    db_insert("volume", vol.to_string().as_str()).await.unwrap();
 }
 pub async fn get_volume() -> u8 {
+    debug!("get_volume 入口");
     let mut vol:u8 = 0;
     match db_select("volume").await {
         Ok(volume) => {
-            vol = volume.value.parse().unwrap_or_else(|e| {
-                tracing::error!(error = %e, "failed to parse volume");
-                100
-            });
+            vol = volume.value.parse().unwrap();
             return vol;
         },
         Err(_) => {

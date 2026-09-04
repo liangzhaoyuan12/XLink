@@ -10,20 +10,20 @@ use tracing::info;
 static DB_POOL: OnceCell<Arc<SqlitePool>> = OnceCell::const_new();
 
 pub async fn db_init() -> Arc<SqlitePool>{
+    info!("db_init 入口");
     DB_POOL
             .get_or_init(|| async {
                 let db_path = get_path().join("data").join("app.db");
 
-                let parent = db_path.parent().expect("invalid db path");
-                if !parent.exists() {
-                    fs::create_dir_all(parent).expect("failed to create db directory");
+                if !db_path.parent().unwrap().exists() {
+                    fs::create_dir_all(db_path.parent().unwrap()).unwrap();
                 }
-                // info!("db_path: {:?}", db_path);
+                // println!("db_path: {:?}", db_path);
 
                 let db_url = format!("sqlite://{}", db_path.to_string_lossy());
 
                 let connect_options = SqliteConnectOptions::from_str(&db_url)
-                    .expect("failed to parse db url")
+                    .unwrap()
                     .create_if_missing(true);
 
                 let pool = SqlitePoolOptions::new()
@@ -43,6 +43,8 @@ pub async fn db_init() -> Arc<SqlitePool>{
                 .execute(&pool)
                 .await
                 .expect("Failed to create table");
+
+                info!(path = %db_path.to_string_lossy(), "数据库初始化成功, 表创建完成");
 
                 return Arc::new(pool);
             })

@@ -4,8 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::get_stream_token::get_stream_token;
 use anyhow::{anyhow, Result};
 use crate::db::{db_insert::db_insert, db_select::db_select};
-use tracing::info;
-use crate::http_client::HTTP_CLIENT;
+use tracing::{info, debug, error};
 
 /**
  * 从status判断是否已经获取过session_id
@@ -50,27 +49,32 @@ struct response {
 }
 /* 可接受host_id为空, 若为空,则必须session_id_status为true, 并且数据库存在session_id */
 pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
+    info!("get_session_id: entering");
     let mut host_id = host_id;
     if(host_id.clone().is_some()) {
-        db_insert("host_id", &host_id.clone().expect("host_id is Some here")).await?;
+        debug!(host_id = %host_id.clone().unwrap(), "get_session_id: storing host_id in database");
+        db_insert("host_id", &host_id.clone().unwrap()).await.unwrap();
     }
     if(host_id.is_none()){
         let mut _host_id = String::new();
         if(get_session_id_status()){
             // 判断是否已经处于开启对话的状态, 开启了则返回现在的session_id
-            return Ok(db_select("session_id").await?.value);
-        } else if(db_select("host_id").await.is_ok()){
+            info!("get_session_id: session already active, returning cached session_id");
+            return Ok(db_select("session_id").await.unwrap().value);
+        } else if(db_select("host_id").await.is_ok()) {
             // 增加判断数据库是否存在host_id
             // 会话未开启, 但是已存储host_id, 则根据存储的host_id获取session_id
-            _host_id = db_select("host_id").await?.value;
+            _host_id = db_select("host_id").await.unwrap().value;
+            info!(host_id = %_host_id, "get_session_id: session not active but host_id found in database");
         } else {
             // 会话为开启, 且数据库不存在host_id, 则返回错误
+            error!("get_session_id: host_id is none and session_id_status is false and no host_id in database");
             return Err(anyhow!("host_id is none and session_id_status is false and database doesn't save host_id"));
         }
         host_id = Some(_host_id);
     }
-    let host_id = host_id.expect("host_id must be Some after initialization");
-    info!("host_id: {}", host_id);
+    let host_id = host_id.unwrap();
+    debug!(host_id = %host_id, "获取 session ID");
     
 
     let device_info = r#"
@@ -127,11 +131,11 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
         serverId: host_id,
         fallbackRegionNames: vec![],
     };
-    let payload = serde_json::to_string(&payload)?;
+    let payload = serde_json::to_string(&payload).unwrap();
 
-    let client = HTTP_CLIENT.clone();
+    let client = Client::new();
 
-    let stream_token = get_stream_token().await?;
+    let stream_token = get_stream_token().await.unwrap();
     let Authorization = format!("Bearer {stream_token}");
 
     let response = client.post("https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/play")
@@ -139,21 +143,23 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
         .header("X-MS-Device-Info", device_info)
         .header("Authorization", Authorization)
         .body(payload)
-        .send().await?;
+        .send().await.unwrap();
     let response_code = response.status().as_u16();
-    let response_text = response.text().await?;
+    let response_text = response.text().await.unwrap();
 
-    info!("get_session_id response text: {}", response_text);
+    debug!(response = %response_text, "获取 session ID 响应");
     match response_code {
         200..=299 => {
-            let response:response = serde_json::from_str(&response_text)?;
+            let response:response = serde_json::from_str(&response_text).unwrap();
             let session_id = response.sessionId;
             // 将session_status设置为true, 证明数据库的session_id有效
             set_session_id_status(true);
-            db_insert("session_id", &session_id).await?;
+            db_insert("session_id", &session_id).await.unwrap();
+            info!(session_id = %session_id, "get_session_id: succeeded, session_id stored");
             return Ok(session_id);
         }
         _ => {
+            error!(response_code, "get_session_id: failed to get session_id");
             return Err(anyhow!("session_id fail to get, status code:{}", response_code));
         }
     }
@@ -161,12 +167,14 @@ pub async fn get_session_id(host_id: Option<String>) -> Result<String> {
 }
 
 pub fn set_session_id_status(status: bool) {
+    tracing::trace!(status, "set_session_id_status");
     unsafe {
         session_id_status = status;
     }
 } 
 
 pub fn get_session_id_status() -> bool {
+    tracing::trace!("get_session_id_status");
     unsafe {
         return session_id_status;
     }

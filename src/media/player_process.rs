@@ -9,6 +9,7 @@ use std::vec::Vec;
 use crate::GLOBAL_RUNTIME;
 use super::volume::get_volume;
 use std::process::Stdio;
+use tracing::{info, debug};
 
 static AUDIO_SDP_PATH: Lazy<PathBuf> = Lazy::new(|| {
     get_path().join("sdp").join("AudioSDP.sdp")
@@ -30,12 +31,13 @@ impl PlayerManager {
     }
 
     pub async fn play_sdp(&self, media_type: MediaType) -> Result<()> {
+        info!("player_process: 启动播放器");
         let path_str: String;
         let mut ffplay_args: Vec<String> = Vec::new();
 
         match media_type {
             MediaType::Video => {
-                path_str = VIDEO_SDP_PATH.to_str().expect("invalid video SDP path").to_string();
+                path_str = VIDEO_SDP_PATH.to_str().unwrap().to_string();
                 ffplay_args.push("-protocol_whitelist".into());
                 ffplay_args.push("file,udp,rtp".into());
                 ffplay_args.push("-i".into());
@@ -43,7 +45,7 @@ impl PlayerManager {
                 ffplay_args.push("-fs".into()); // 全屏
             }
             MediaType::Audio => {
-                path_str = AUDIO_SDP_PATH.to_str().expect("invalid audio SDP path").to_string();
+                path_str = AUDIO_SDP_PATH.to_str().unwrap().to_string();
                 let volume = get_volume().await.to_string();
                 ffplay_args.push("-protocol_whitelist".into());
                 ffplay_args.push("file,udp,rtp".into());
@@ -61,14 +63,15 @@ impl PlayerManager {
             .stderr(Stdio::null())
             .spawn()?; // 非阻塞启动
 
-        let mut list = self.processes.lock().expect("failed to acquire process lock");
+        let mut list = self.processes.lock().unwrap();
         list.push(child);
 
         Ok(())
     }
 
     pub async fn stop_all(&self) {
-        let mut list = self.processes.lock().expect("failed to acquire process lock");
+        info!("player_process: 停止所有播放器");
+        let mut list = self.processes.lock().unwrap();
         for child in &mut *list {
             let _ = child.kill();
         }

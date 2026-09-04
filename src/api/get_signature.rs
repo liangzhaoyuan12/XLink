@@ -5,12 +5,12 @@ use p256::NistP256;
 use url::Url;
 use crate::api::get_jwt::JWT_INSTANCE; // 假设这个实例是正确的
 use base64::{engine::general_purpose::STANDARD, Engine as _}; // 使用标准Base64编码
+use tracing::debug;
 
 // 获得Windows时间戳，单位为100纳秒
 fn get_windows_timestamp() -> u64 {
     let now = SystemTime::now();
-    let duration_since_unix_epoch = now.duration_since(std::time::UNIX_EPOCH)
-        .expect("system time should be after UNIX epoch");
+    let duration_since_unix_epoch = now.duration_since(std::time::UNIX_EPOCH).unwrap();
     let unix_epoch_seconds = duration_since_unix_epoch.as_secs();
     
     // 转换为100纳秒单位
@@ -25,8 +25,10 @@ fn get_windows_timestamp() -> u64 {
  * @param {String} payload 请求体
  */
 pub fn get_signature(url: &str, authorization_token: &str, payload: &str) -> String {
+    tracing::trace!(url = %url, "get_signature: 生成签名");
+    debug!(url = %url, "get_signature: 开始生成签名");
     let timestamp = get_windows_timestamp();
-    let url_parsed = Url::parse(url).expect("url should be valid");
+    let url_parsed = Url::parse(url).unwrap();
     let path_and_query = url_parsed.path();
 
     let mut buf = Vec::new();
@@ -55,9 +57,7 @@ pub fn get_signature(url: &str, authorization_token: &str, payload: &str) -> Str
 
     // 使用私钥签名
     // 这里确保 jwt_instance.signing_key 是 p256::ecdsa::SigningKey
-    let signature: Signature<NistP256> = JWT_INSTANCE.get()
-        .expect("JWT not initialized")
-        .signing_key.sign(&buf);
+    let signature: Signature<NistP256> = JWT_INSTANCE.get().unwrap().signing_key.sign(&buf);
     let signature_bytes = signature.to_bytes();
     
     // 构建最终头部

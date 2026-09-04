@@ -2,8 +2,10 @@ use sqlx::Row;
 use anyhow::{anyhow, Result};
 use crate::db::db_init::db_init;
 use super::Config;
+use tracing::info;
 
 pub async fn db_select(key: &str) -> Result<Config> {
+    info!(key = %key, "db_select 入口");
     let db_pool = db_init().await;
     let row = sqlx::query("select * from config where key = ?")
         .bind(key)
