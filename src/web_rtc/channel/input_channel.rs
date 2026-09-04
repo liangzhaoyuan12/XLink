@@ -41,9 +41,10 @@ fn current_timestamp_ms() -> f64 {
 }
 // 初始化客户端元数据
 async fn send_client_metadata(input_channel: Arc<RTCDataChannel>, sequence: &mut u32) {
-    // 等待握手完成（事件驱动）
+    // 先注册通知，再检查标志，避免竞态条件
+    let notified = IS_ACK_NOTIFY.notified();
     if !IS_ACK.load(Ordering::SeqCst) {
-        IS_ACK_NOTIFY.notified().await;
+        notified.await;
     }
     let mut buffer = Vec::with_capacity(15);
     let timestamp = current_timestamp_ms();
