@@ -46,11 +46,7 @@ pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
             let codec = track_clone.codec();
             info!("🎧 收到 {:?} 轨道", kind);
             debug!("📦 编码格式: {}", codec.capability.mime_type);
-            let sdp = generate_sdp(&codec.capability.mime_type, codec.payload_type)
-                .unwrap_or_else(|e| {
-                    tracing::error!(error = %e, "Failed to generate SDP");
-                    String::new()
-                });
+            let sdp = generate_sdp(&codec.capability.mime_type, codec.payload_type).unwrap();
             let sdp_fmtp = codec.capability.sdp_fmtp_line.clone();
             debug!("sdp_fmtp: {:?}", sdp_fmtp);
             // 获取音频或视频的sps和pps, 防止解析错误
@@ -72,16 +68,14 @@ pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
                     // 音频轨道
                     // 设置音频轨道状态为true
                     audio_track_status.store(true, Ordering::SeqCst);
-                    write_to_sdp_file(codec_type::Audio, sdp)
-                        .unwrap_or_else(|e| tracing::error!(error = %e, "Failed to write audio SDP file"));
+                    write_to_sdp_file(codec_type::Audio, sdp).unwrap();
                     send_rtp_to_udp(track_clone, audio_addr, payload_type, false).await;
                 }
                 RTPCodecType::Video => {
                     // 视频轨道
                     // 设置视频轨道状态为true
                     video_track_status.store(true, Ordering::SeqCst);
-                    write_to_sdp_file(codec_type::Video, sdp)
-                        .unwrap_or_else(|e| tracing::error!(error = %e, "Failed to write video SDP file"));
+                    write_to_sdp_file(codec_type::Video, sdp).unwrap();
                     send_rtp_to_udp(track_clone, video_addr, payload_type, true).await;
                 }
                 _ => {
@@ -115,9 +109,9 @@ fn write_to_sdp_file(codec_type: codec_type, sdp: String) -> Result<()> {
 
     // 确保目录存在
     if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
+        std::fs::create_dir_all(parent).unwrap();
     }
 
-    write(path, sdp)?;
+    write(path, sdp).unwrap();
     return Ok(());
 }
