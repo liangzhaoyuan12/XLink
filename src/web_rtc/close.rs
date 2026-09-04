@@ -39,13 +39,29 @@ pub async fn close() {
 // 检测到xbox端断开连接时调用
 pub async fn close_by_xbox_init() {
     tokio::spawn(async {
+        let mut disconnected_since: Option<std::time::Instant> = None;
         loop {
                 if !PEER_CONNECTION_STATUS.load(Ordering::SeqCst) {
-                    // 将状态设置会true, 避免重复进入
-                    PEER_CONNECTION_STATUS.store(true, Ordering::SeqCst);
-                    close().await;
+                    match disconnected_since {
+                        None => {
+                            // 首次检测到断开，记录时间
+                            disconnected_since = Some(std::time::Instant::now());
+                            info!("检测到连接断开，等待10秒观察是否恢复...");
+                        }
+                        Some(since) => {
+                            // 已经断开超过10秒，确认关闭
+                            if since.elapsed() > std::time::Duration::from_secs(10) {
+                                info!("连接断开超过10秒，关闭会话");
+                                PEER_CONNECTION_STATUS.store(true, Ordering::SeqCst);
+                                disconnected_since = None;
+                                close().await;
+                            }
+                        }
+                    }
+                } else {
+                    // 连接正常，重置断开计时
+                    disconnected_since = None;
                 }
-                // 防止异步阻塞
                 tokio::time::sleep(std::time::Duration::from_secs(2)).await
         }
     });
