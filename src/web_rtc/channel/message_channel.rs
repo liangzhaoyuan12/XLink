@@ -3,10 +3,12 @@ use serde_json::json;
 use webrtc::data_channel::RTCDataChannel;
 use serde::{Deserialize, Serialize};
 use once_cell::sync::Lazy;
+use tokio::sync::Notify;
 use tracing::info;
 
 // 用以标志是否成功握手
 pub static IS_ACK: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
+pub static IS_ACK_NOTIFY: Lazy<Arc<Notify>> = Lazy::new(|| Arc::new(Notify::new()));
 #[derive(Serialize, Deserialize, Debug)]
 struct Ack {
     r#type: String,
@@ -35,7 +37,7 @@ pub async fn message_channel_init(message_channel: Arc<RTCDataChannel>) {
 
 fn generate_message(content: &str, target: &str) -> String {
     let messsage = format!(
-        r#"{{
+        r#" {{
             "type": "Message",
             "content": "{}", // JSON字符串
             "id": "41f93d5a-900f-4d33-b7a1-2d4ca6747072",
@@ -65,6 +67,8 @@ async fn solve_message(message: String, message_channel: Arc<RTCDataChannel>) {
                 // 握手成功, 发送配置信息
                 info!("message通道握手成功");
                 IS_ACK.store(true, Ordering::SeqCst);
+                // 通知等待IS_ACK的消费者
+                IS_ACK_NOTIFY.notify_one();
                 // UI配置
                 if let Err(e) = message_channel.send_text(configuration()).await {
                     tracing::error!(error = %e, "failed to send configuration");
@@ -143,7 +147,7 @@ fn screen_size() -> String {
             "safeAreaLeft": 0,
             "safeAreaTop": 0,
             "safeAreaRight": 1920,
-            "safeAreaBottom": 1080,
+            "safeAreaBottom": 0,
             "supportsCustomResolution": true
         }
     ).to_string();

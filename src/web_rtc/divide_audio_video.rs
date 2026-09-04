@@ -13,21 +13,26 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use tokio::sync::Notify;
 
 pub static AUDIO_TRACK_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
 pub static VIDEO_TRACK_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new(AtomicBool::new(false)));
+pub static TRACK_NOTIFY: Lazy<Arc<Notify>> = Lazy::new(|| Arc::new(Notify::new()));
 
 pub async fn check_tracks_status() {
     info!("check_tracks_status");
-    let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
+    // 创建 notified future 在循环之前，避免丢失通知
+    let mut notified = Box::pin(TRACK_NOTIFY.notified());
     loop {
-        if audio_track_status.load(Ordering::SeqCst) && video_track_status.load(Ordering::SeqCst) {
+        if AUDIO_TRACK_STATUS.load(Ordering::SeqCst) && VIDEO_TRACK_STATUS.load(Ordering::SeqCst) {
             info!("音频和视频轨道均已准备好");
             break;
         }
         info!("等待音频和视频轨道准备好...");
-        // 避免异步阻塞
-        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        // 等待轨道就绪事件
+        notified.as_mut().await;
+        // 重新创建 notified future 以监听下一次通知
+        notified = Box::pin(TRACK_NOTIFY.notified());
     };
 }
 
@@ -35,7 +40,6 @@ pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
 
     info!("进入divide_audio_video函数");
     peer_connection.on_track(Box::new(move |track, receiver, sender| {
-        let (audio_track_status, video_track_status) = (AUDIO_TRACK_STATUS.clone(), VIDEO_TRACK_STATUS.clone());
         let kind = track.kind();
         let track_clone = track.clone();
 
@@ -63,16 +67,13 @@ pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
                 pps = parts.next().and_then(|s| STANDARD.decode(s).ok()).unwrap_or_default();
             }            
             let payload_type = codec.payload_type;
-            // if !sps.is_empty() && !pps.is_empty() {
-            //     info!("✅ SPS/PPS 提取成功: SPS {} bytes, PPS {} bytes", sps.len(), pps.len());
-            // } else {
-            //     info!("⚠️ 未能提取 SPS/PPS，可能 SDP 格式异常");
-            // }
             match kind {
                 RTPCodecType::Audio => {
                     // 音频轨道
                     // 设置音频轨道状态为true
-                    audio_track_status.store(true, Ordering::SeqCst);
+                    AUDIO_TRACK_STATUS.store(true, Ordering::SeqCst);
+                    // 通知等待者音频轨道已就绪
+                    TRACK_NOTIFY.notify_waiters();
                     write_to_sdp_file(codec_type::Audio, sdp).unwrap_or_else(|e| {
                         tracing::error!(error = %e, "failed to write audio SDP file");
                     });
@@ -81,7 +82,9 @@ pub async fn divide_audio_video(peer_connection: &RTCPeerConnection) {
                 RTPCodecType::Video => {
                     // 视频轨道
                     // 设置视频轨道状态为true
-                    video_track_status.store(true, Ordering::SeqCst);
+                    VIDEO_TRACK_STATUS.store(true, Ordering::SeqCst);
+                    // 通知等待者视频轨道已就绪
+                    TRACK_NOTIFY.notify_waiters();
                     write_to_sdp_file(codec_type::Video, sdp).unwrap_or_else(|e| {
                         tracing::error!(error = %e, "failed to write video SDP file");
                     });

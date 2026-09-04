@@ -9,7 +9,7 @@ use std::io::Cursor;
 use bytes::Bytes;
 use crate::controller::channel::{AXIS_CHANNEL, BUTTON_CHANNEL};
 use crate::controller::controller_event::{controller_rumble, controller_rumble_trigger};
-use super::message_channel::IS_ACK;
+use super::message_channel::{IS_ACK, IS_ACK_NOTIFY};
 use once_cell::sync::Lazy;
 use std::sync::atomic::Ordering;
 use tracing::info;
@@ -41,13 +41,9 @@ fn current_timestamp_ms() -> f64 {
 }
 // 初始化客户端元数据
 async fn send_client_metadata(input_channel: Arc<RTCDataChannel>, sequence: &mut u32) {
-    loop {
-        if(IS_ACK.load(Ordering::SeqCst)) {
-            // 等待握手完成
-            break;
-        }
-        // 防止异步阻塞
-        sleep(Duration::from_millis(100)).await;
+    // 等待握手完成（事件驱动）
+    if !IS_ACK.load(Ordering::SeqCst) {
+        IS_ACK_NOTIFY.notified().await;
     }
     let mut buffer = Vec::with_capacity(15);
     let timestamp = current_timestamp_ms();

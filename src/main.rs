@@ -32,6 +32,13 @@ fn main() {
 
     ring::default_provider().install_default().unwrap();
 
+    // 注册信号处理器（Ctrl+C / SIGTERM）
+    let shutdown_flag = SHUTDOWN_FLAG.clone();
+    ctrlc::set_handler(move || {
+        info!("收到退出信号，开始优雅关闭...");
+        shutdown_flag.store(true, Ordering::SeqCst);
+    }).expect("设置 Ctrl+C 处理器失败");
+
     GLOBAL_RUNTIME.spawn(async {
         jwt_init().await;
         axum_init().await;
@@ -39,4 +46,7 @@ fn main() {
     });
 
     controller_event::handle_controller_event();
+
+    // 退出前清理
+    info!("程序退出");
 }

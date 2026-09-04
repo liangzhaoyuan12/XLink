@@ -57,3 +57,4 @@ sdl2 = {version = "0.38.0", features = ["bundled", "static-link"]}
 byteorder = "1.5.0"
 uuid = { version = "1.18.0", features = ["v4"] }
 chrono = "0.4.41"
+ctrlc = "3.5.2"

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use sdl2::controller::{Axis, Button, GameController};
 use sdl2::event::Event;
 use crate::runtime::GLOBAL_RUNTIME;
+use tokio::task;
 use once_cell::sync::Lazy;
 use std::time::{Instant};
 use tokio::time::sleep;
@@ -23,18 +24,18 @@ use tracing::{info, error};
 static mut CONTROLLER_MAP: Lazy<HashMap<u32, GameController>> = Lazy::new(|| HashMap::new());
 pub fn handle_controller_event() {
     // 获取手柄x轴和y轴是否反向
-    let (x_reverse, y_reverse) = GLOBAL_RUNTIME.block_on(
-        async {
+    let (x_reverse, y_reverse) = task::block_in_place(|| {
+        GLOBAL_RUNTIME.block_on(async {
             (get_x_reverse().await, get_y_reverse().await)
-        }
-    );
+        })
+    });
 
     // 自动离线时间
-    let offline_time = GLOBAL_RUNTIME.block_on(
-        async {
+    let offline_time = task::block_in_place(|| {
+        GLOBAL_RUNTIME.block_on(async {
             get_off_line_time().await
-        }
-    );
+        })
+    });
     // 更换成秒
     let offline_time = offline_time*60;
 
@@ -62,6 +63,11 @@ pub fn handle_controller_event() {
     let time_for_async = last_event_time.clone();
     GLOBAL_RUNTIME.spawn(async move {
         loop {
+            // 检查关闭标志
+            if crate::SHUTDOWN_FLAG.load(std::sync::atomic::Ordering::SeqCst) {
+                info!("收到关闭标志，退出异步任务");
+                break;
+            }
             sleep(Duration::from_secs(1)).await;
             if get_session_id_status() {
                 let time = time_for_async.lock().await;
@@ -76,6 +82,12 @@ pub fn handle_controller_event() {
         }
     });
     loop {
+        // 检查关闭标志
+        if crate::SHUTDOWN_FLAG.load(std::sync::atomic::Ordering::SeqCst) {
+            info!("收到关闭标志，退出事件循环");
+            break;
+        }
+
         for event in event_pump.poll_iter() {
             // 异步更新时间戳，避免阻塞主线程
             let time_for_sync = last_event_time.clone();

@@ -1,7 +1,7 @@
 use std::sync::{atomic::AtomicBool, Arc};
 use serde_json::json;
 use webrtc::data_channel::RTCDataChannel;
-use super::message_channel::IS_ACK;
+use super::message_channel::{IS_ACK, IS_ACK_NOTIFY};
 use tokio::time::{sleep, Duration};
 use crate::controller::channel::CONNECT_STATUS_CHANNEL;
 use once_cell::sync::Lazy;
@@ -18,13 +18,9 @@ pub static CONTROL_CHANNEL_STATUS: Lazy<Arc<AtomicBool>> = Lazy::new(|| Arc::new
 // 接下来监听手柄连接状态
 // 只有在连接状态变更的时候才需要发送变更状态
 pub async fn control_channel_init(control_channel: Arc<RTCDataChannel>) {
-    // 等待message通道握手完成
-    loop {
-        if IS_ACK.load(Ordering::SeqCst) {
-            break;
-        }
-        // 防止异步阻塞
-        sleep(Duration::from_millis(500)).await;
+    // 等待message通道握手完成（事件驱动）
+    if !IS_ACK.load(Ordering::SeqCst) {
+        IS_ACK_NOTIFY.notified().await;
     }
 
     info!("message通道握手完成, 开始初始化control通道");
