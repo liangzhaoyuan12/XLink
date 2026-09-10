@@ -12,7 +12,7 @@ use super::console::{_get_console, _save_console};
 use super::auth_callback::auth_callback;
 use tracing::{info, error, debug};
 
-pub async fn axum_init(shutdown_rx: tokio::sync::oneshot::Receiver<()>) {
+pub async fn axum_init(shutdown_rx: tokio::sync::oneshot::Receiver<()>, shutdown_done: tokio::sync::oneshot::Sender<()>) {
     let static_path = get_path().join("static");
     if !static_path.exists() {
         std::fs::create_dir_all(static_path.clone()).expect("Failed to create static directory");
@@ -56,6 +56,8 @@ pub async fn axum_init(shutdown_rx: tokio::sync::oneshot::Receiver<()>) {
     }
 
     info!("Axum 服务器已完全关闭");
+    // 通知主流程服务器已停止
+    let _ = shutdown_done.send(());
 }
 
 async fn shutdown_signal(shutdown_rx: tokio::sync::oneshot::Receiver<()>) {
@@ -73,6 +75,5 @@ async fn shutdown_signal(shutdown_rx: tokio::sync::oneshot::Receiver<()>) {
         _ = ctrl_c => {},
         _ = external => {},
     }
-
-    tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
+    // 不再 sleep: 每多等 1 秒, systemctl stop 就多卡 1 秒
 }

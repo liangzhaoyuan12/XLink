@@ -57,6 +57,14 @@ ExecStart=${PREFIX}/xlink
 Restart=on-failure
 RestartSec=5
 Environment=RUST_LOG=info,xlink=debug
+Environment=SDL_NO_SIGNAL_HANDLERS=1
+# 停止时使用 SIGTERM，程序内部已监听该信号并优雅退出
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=15
+TimeoutStartSec=30
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
@@ -171,6 +179,14 @@ ExecStart=${PREFIX}/xlink
 Restart=on-failure
 RestartSec=5
 Environment=RUST_LOG=info,xlink=debug
+Environment=SDL_NO_SIGNAL_HANDLERS=1
+# 停止时使用 SIGTERM，程序内部已监听该信号并优雅退出
+KillSignal=SIGTERM
+KillMode=mixed
+TimeoutStopSec=15
+TimeoutStartSec=30
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target

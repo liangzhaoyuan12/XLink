@@ -33,6 +33,9 @@ pub fn handle_controller_event(shutdown: Arc<AtomicBool>) {
     });
     let offline_time = offline_time * 60;
 
+    // 双重保险: 禁止 SDL 接管 SIGINT/SIGTERM, 否则 systemctl stop 会失效
+    let _ = sdl2::hint::set("SDL_NO_SIGNAL_HANDLERS", "1");
+
     let sdl_context = sdl2::init().expect("Failed to initialize SDL2");
     let controller_subsystem = sdl_context.game_controller().expect("Failed to get game controller subsystem");
     let mut event_pump = sdl_context.event_pump().expect("Failed to get SDL2 event pump");

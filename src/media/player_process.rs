@@ -74,6 +74,9 @@ impl PlayerManager {
         let mut list = self.processes.lock().expect("Mutex poisoned");
         for child in &mut *list {
             let _ = child.kill();
+            // 回收子进程, 避免残留僵尸进程 / 退不出
+            let _ = child.wait();
         }
+        list.clear();
     }
 }
